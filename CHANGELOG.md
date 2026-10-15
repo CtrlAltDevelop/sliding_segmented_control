@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
 
 - **`SegmentedBody.enableSwipe`** moves to the adjacent segment on a
   horizontal swipe over the body, like a `PageView`. Off by default so it
