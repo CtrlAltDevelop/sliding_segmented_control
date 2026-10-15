@@ -305,9 +305,7 @@ void main() {
 
     testWidgets('a swipe past the last segment does nothing', (tester) async {
       await tester.pumpWidget(
-        host(
-          SegmentedBody(pages: pages(), initialIndex: 1, enableSwipe: true),
-        ),
+        host(SegmentedBody(pages: pages(), initialIndex: 1, enableSwipe: true)),
       );
 
       await tester.fling(find.text('body two'), const Offset(-300, 0), 800);
