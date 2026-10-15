@@ -1,3 +1,5 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'segment.dart';
@@ -39,6 +41,7 @@ class SegmentedBody extends StatefulWidget {
     this.enabled = true,
     this.sizing = SegmentSizing.equal,
     this.enableDrag = true,
+    this.enableSwipe = false,
     this.enableFeedback = true,
     this.autofocus = false,
     this.spacing = 14,
@@ -85,6 +88,14 @@ class SegmentedBody extends StatefulWidget {
 
   /// Whether the control's pill can be dragged between segments.
   final bool enableDrag;
+
+  /// Whether swiping left or right on the body itself moves to the adjacent
+  /// segment, as a [PageView] would. Off by default so it never fights a
+  /// horizontally-scrolling body; turn it on for bodies that don't scroll
+  /// sideways.
+  ///
+  /// A swipe that would land on a disabled segment is ignored.
+  final bool enableSwipe;
 
   /// Whether a selection change fires haptic feedback.
   final bool enableFeedback;
@@ -187,11 +198,21 @@ class _SegmentedBodyState extends State<SegmentedBody> {
     widget.onSegmentChanged?.call(index);
   }
 
+  /// Moves [offset] segments over from the current one, skipping the swipe
+  /// when that would land outside the pages or on a disabled one.
+  void _swipeBy(int offset) {
+    final index = _effectiveIndex + offset;
+    if (index < 0 || index >= widget.pages.length) return;
+    if (!widget.pages[index].segment.enabled) return;
+    if (widget.enableFeedback) HapticFeedback.selectionClick();
+    _onSegmentChanged(index);
+  }
+
   @override
   Widget build(BuildContext context) {
     final index = _effectiveIndex;
     final currentKey = ValueKey<int>(index);
-    final body = AnimatedSwitcher(
+    Widget body = AnimatedSwitcher(
       duration: widget.bodyDuration,
       transitionBuilder:
           widget.transitionBuilder ??
@@ -206,6 +227,20 @@ class _SegmentedBodyState extends State<SegmentedBody> {
       ),
       child: KeyedSubtree(key: currentKey, child: widget.pages[index].child),
     );
+
+    if (widget.enableSwipe && widget.enabled) {
+      final rtl = Directionality.of(context) == TextDirection.rtl;
+      body = GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragEnd: (details) {
+          final velocity = details.primaryVelocity ?? 0;
+          if (velocity.abs() < kMinFlingVelocity) return;
+          final forward = rtl ? velocity < 0 : velocity > 0;
+          _swipeBy(forward ? -1 : 1);
+        },
+        child: body,
+      );
+    }
 
     return Column(
       spacing: widget.spacing,

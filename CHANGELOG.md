@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **`SegmentedBody.enableSwipe`** moves to the adjacent segment on a
+  horizontal swipe over the body, like a `PageView`. Off by default so it
+  never fights a horizontally-scrolling body; a swipe past the first or last
+  segment, or onto a disabled one, is ignored.
+- `SegmentedControlTheme.fromScheme` — the palette used when no theme is
+  registered — now lifts the indicator off the track with a subtle shadow,
+  instead of leaving it flat.
+
 ## 1.2.0
 
 - No change to the published code. CI moved to the shared reusable workflow in

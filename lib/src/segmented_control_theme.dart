@@ -152,7 +152,8 @@ class SegmentedControlTheme extends ThemeExtension<SegmentedControlTheme> {
         fromScheme(theme.colorScheme);
   }
 
-  /// A palette derived from [scheme]: a tinted indicator on a surface track.
+  /// A palette derived from [scheme]: a tinted indicator on a surface track,
+  /// lifted off the track by a subtle shadow.
   static SegmentedControlTheme fromScheme(ColorScheme scheme) =>
       SegmentedControlTheme(
         trackColor: scheme.surfaceContainerLow,
@@ -161,6 +162,13 @@ class SegmentedControlTheme extends ThemeExtension<SegmentedControlTheme> {
         selectedLabelColor: scheme.onPrimaryContainer,
         unselectedLabelColor: scheme.onSurfaceVariant,
         focusOutlineColor: scheme.primary,
+        indicatorShadows: [
+          BoxShadow(
+            color: scheme.shadow.withValues(alpha: 0.15),
+            blurRadius: 2,
+            offset: const Offset(0, 1),
+          ),
+        ],
       );
 
   /// The track shape, defaulting to an outlined rectangle of [trackRadius].

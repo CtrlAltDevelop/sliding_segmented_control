@@ -289,6 +289,42 @@ void main() {
       expect(find.text('body one'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('a swipe moves to the adjacent segment when enabled', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        host(SegmentedBody(pages: pages(), enableSwipe: true)),
+      );
+
+      await tester.fling(find.text('body one'), const Offset(-300, 0), 800);
+      await tester.pumpAndSettle();
+
+      expect(find.text('body two'), findsOneWidget);
+    });
+
+    testWidgets('a swipe past the last segment does nothing', (tester) async {
+      await tester.pumpWidget(
+        host(
+          SegmentedBody(pages: pages(), initialIndex: 1, enableSwipe: true),
+        ),
+      );
+
+      await tester.fling(find.text('body two'), const Offset(-300, 0), 800);
+      await tester.pumpAndSettle();
+
+      expect(find.text('body two'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('swiping does nothing when not enabled', (tester) async {
+      await tester.pumpWidget(host(SegmentedBody(pages: pages())));
+
+      await tester.fling(find.text('body one'), const Offset(-300, 0), 800);
+      await tester.pumpAndSettle();
+
+      expect(find.text('body one'), findsOneWidget);
+    });
   });
 
   group('SegmentedBody transitions', () {
