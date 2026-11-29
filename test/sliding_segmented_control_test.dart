@@ -1387,4 +1387,76 @@ void main() {
       }
     });
   });
+  group('reduced motion', () {
+    Widget reduced(Widget child, {required bool disable}) => MediaQuery(
+      data: MediaQueryData(disableAnimations: disable),
+      child: host(child),
+    );
+
+    testWidgets('the indicator jumps when animations are disabled', (
+      tester,
+    ) async {
+      var selected = 0;
+      Widget build() => reduced(
+        StatefulBuilder(
+          builder: (context, setState) => SlidingSegmentedControl(
+            segments: segments,
+            selectedIndex: selected,
+            onSegmentChanged: (i) => setState(() => selected = i),
+          ),
+        ),
+        disable: true,
+      );
+      await tester.pumpWidget(build());
+      await tester.tap(find.text('Three'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1));
+
+      final center = tester.getCenter(indicator).dx;
+      final target = tester.getCenter(find.text('Three')).dx;
+      expect((center - target).abs(), lessThan(1));
+    });
+
+    testWidgets('the body swaps at once when animations are disabled', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        reduced(
+          SegmentedBody(
+            pages: [
+              SegmentPage.of(label: 'One', child: const Text('body one')),
+              SegmentPage.of(label: 'Two', child: const Text('body two')),
+            ],
+          ),
+          disable: true,
+        ),
+      );
+      await tester.tap(find.text('Two'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1));
+
+      expect(find.text('body one'), findsNothing);
+      expect(find.text('body two'), findsOneWidget);
+    });
+
+    testWidgets('the body is isolated in its own repaint boundary', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        reduced(
+          SegmentedBody(
+            pages: [SegmentPage.of(label: 'One', child: const Text('b'))],
+          ),
+          disable: false,
+        ),
+      );
+      expect(
+        find.ancestor(
+          of: find.text('b'),
+          matching: find.byType(RepaintBoundary),
+        ),
+        findsWidgets,
+      );
+    });
+  });
 }
