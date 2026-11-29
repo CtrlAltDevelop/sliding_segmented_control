@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.0
+
+- **Reduced motion.** When the platform asks for it
+  (`MediaQuery.disableAnimations`), the indicator slide, the scroll-into-view
+  and the body transition all complete instantly instead of animating.
+- **Performance.** `SegmentedBody` paints its body in its own repaint
+  boundary, so the sliding pill no longer forces the body to repaint, and a
+  body transition no longer repaints the control.
+- The example is published as a live demo on GitHub Pages:
+  https://ctrlaltdevelop.github.io/sliding_segmented_control/
+
 ## 1.3.0
 
 - **`SegmentedBody.enableSwipe`** moves to the adjacent segment on a

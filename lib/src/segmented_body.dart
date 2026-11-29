@@ -212,8 +212,9 @@ class _SegmentedBodyState extends State<SegmentedBody> {
   Widget build(BuildContext context) {
     final index = _effectiveIndex;
     final currentKey = ValueKey<int>(index);
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     Widget body = AnimatedSwitcher(
-      duration: widget.bodyDuration,
+      duration: reduceMotion ? Duration.zero : widget.bodyDuration,
       transitionBuilder:
           widget.transitionBuilder ??
           widget.bodyTransition.builder(
@@ -227,6 +228,8 @@ class _SegmentedBodyState extends State<SegmentedBody> {
       ),
       child: KeyedSubtree(key: currentKey, child: widget.pages[index].child),
     );
+    // Keeps the body's repaints apart from the control's sliding pill.
+    body = RepaintBoundary(child: body);
 
     if (widget.enableSwipe && widget.enabled) {
       final rtl = Directionality.of(context) == TextDirection.rtl;

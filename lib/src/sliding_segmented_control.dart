@@ -240,10 +240,17 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
     }
   }
 
+  /// [SlidingSegmentedControl.duration], or none when the platform asks for
+  /// reduced motion.
+  Duration get _duration =>
+      MediaQuery.maybeDisableAnimationsOf(context) ?? false
+      ? Duration.zero
+      : widget.duration;
+
   void _animateTo(int index) {
     _position.animateTo(
       index.toDouble(),
-      duration: widget.duration,
+      duration: _duration,
       curve: widget.curve,
     );
   }
@@ -370,7 +377,7 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
     _scrolledTo = index;
     Scrollable.ensureVisible(
       context,
-      duration: widget.duration,
+      duration: _duration,
       curve: widget.curve,
       alignmentPolicy: ScrollPositionAlignmentPolicy.explicit,
       alignment: 0.5,

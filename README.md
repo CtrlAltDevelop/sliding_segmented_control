@@ -3,7 +3,10 @@
 [![pub package](https://img.shields.io/pub/v/sliding_segmented_control.svg)](https://pub.dev/packages/sliding_segmented_control)
 [![pub points](https://img.shields.io/pub/points/sliding_segmented_control)](https://pub.dev/packages/sliding_segmented_control/score)
 [![CI](https://github.com/CtrlAltDevelop/sliding_segmented_control/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/sliding_segmented_control/actions/workflows/ci.yml)
-[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/CtrlAltDevelop/sliding_segmented_control/blob/main/LICENSE)
+[![license: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/CtrlAltDevelop/sliding_segmented_control/blob/main/LICENSE)
+[![Dart](https://img.shields.io/badge/Dart-%5E3.12-0175C2?logo=dart&logoColor=white)](https://dart.dev)
+[![Flutter](https://img.shields.io/badge/Flutter-%E2%89%A53.44-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
+[![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/sliding_segmented_control)](https://github.com/CtrlAltDevelop/sliding_segmented_control/commits)
 [![live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://ctrlaltdevelop.github.io/sliding_segmented_control/)
 
 A segmented control whose selection is marked by a **pill that slides** between
@@ -319,6 +322,9 @@ with a tap action, labelled by `Segment.semanticLabel` or its label. Note the
 default `height` of 44 is under the 48 dp minimum tap target — raise it on the
 theme where that matters.
 
+Animations honour the platform's reduced-motion setting
+(`MediaQuery.disableAnimations`): the pill jumps and bodies swap instantly.
+
 ## Testing against it
 
 The sliding indicator carries `SlidingSegmentedControl.indicatorKey` and each
@@ -342,7 +348,8 @@ await tester.drag(
 
 ## Example
 
-A runnable demo of every style, including the RTL toggle, is in
+**[Try the live demo](https://ctrlaltdevelop.github.io/sliding_segmented_control/)**
+in your browser. A runnable demo of every style, including the RTL toggle, is in
 [`example/`](example/lib/main.dart):
 
 ```bash
@@ -358,4 +365,4 @@ cd example && flutter test --update-goldens test/screenshots_test.dart && flutte
 
 ## Licence
 
-MIT — see [LICENSE](LICENSE).
+AGPL-3.0-only — see [LICENSE](LICENSE).
