@@ -15,8 +15,8 @@ topics:
   - widget
 
 environment:
-  sdk: ^3.14.0
-  flutter: ">=3.50.0"
+  sdk: ^3.14.3
+  flutter: ">=3.50.3"
 
 dependencies:
   flutter:
@@ -39,3 +39,7 @@ screenshots:
   - description: >-
       A SegmentedBody — the control above the body of the selected segment.
     path: screenshots/body.png
+
+dependency_overrides:
+  material_color_utilities: ^0.13.1
+  test_api: ^0.7.16
