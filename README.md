@@ -353,6 +353,22 @@ theme where that matters.
 Animations honour the platform's reduced-motion setting
 (`MediaQuery.disableAnimations`): the pill jumps and bodies swap instantly.
 
+### `MultiSegmentedControl`
+
+Any number of segments can be on at once. The host owns the selection:
+
+```dart
+MultiSegmentedControl(
+  segments: const [Segment(label: 'Bold'), Segment(label: 'Italic')],
+  selected: styles,
+  onChanged: (next) => setState(() => styles = next),
+)
+```
+
+Each segment is its own tab stop; <kbd>Space</kbd> / <kbd>Enter</kbd> toggles
+it. Segments are buttons with selected and enabled state; disabled segments
+(or `enabled: false`) ignore taps and keys.
+
 ## Testing against it
 
 The sliding indicator carries `SlidingSegmentedControl.indicatorKey` and each

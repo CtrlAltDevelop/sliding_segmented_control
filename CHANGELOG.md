@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **`MultiSegmentedControl`.** A multi-selection segmented control: each
+  segment toggles on its own, with selected/enabled semantics and keyboard
+  toggling.
+
 ## 1.5.0
 
 - **Vertical mode.** `axis: Axis.vertical` stacks the segments in a column.
