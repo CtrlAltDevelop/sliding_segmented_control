@@ -3,7 +3,7 @@ description: >-
   A themeable segmented control whose selection is marked by a pill sliding
   between segments, with an optional body that cross-fades underneath it.
 version: 1.4.1
-homepage: https://github.com/CtrlAltDevelop
+homepage: https://github.com/CtrlAltDevelop/sliding_segmented_control
 repository: https://github.com/CtrlAltDevelop/sliding_segmented_control
 documentation: https://ctrlaltdevelop.github.io/sliding_segmented_control/
 issue_tracker: https://github.com/CtrlAltDevelop/sliding_segmented_control/issues
@@ -15,8 +15,7 @@ topics:
   - widget
 
 environment:
-  sdk: ^3.14.3
-  flutter: ">=3.50.3"
+  sdk: ^3.12.0
 
 dependencies:
   flutter:
@@ -39,7 +38,3 @@ screenshots:
   - description: >-
       A SegmentedBody — the control above the body of the selected segment.
     path: screenshots/body.png
-
-dependency_overrides:
-  material_color_utilities: ^0.13.1
-  test_api: ^0.7.16
