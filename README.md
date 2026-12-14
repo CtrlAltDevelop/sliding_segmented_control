@@ -365,8 +365,11 @@ MultiSegmentedControl(
 )
 ```
 
-Each segment is its own tab stop; <kbd>Space</kbd> / <kbd>Enter</kbd> toggles
-it. Segments are buttons with selected and enabled state; disabled segments
+The control is one tab stop (Tab lands on the last focused segment). The arrow
+keys move focus between enabled segments (<kbd>←</kbd>/<kbd>→</kbd>, mirrored
+under RTL; <kbd>↑</kbd>/<kbd>↓</kbd> with `axis: Axis.vertical`), wrapping at
+the ends with `wrapNavigation: true`. <kbd>Space</kbd> / <kbd>Enter</kbd>
+toggles the focused segment. Segments are buttons with selected and enabled state; disabled segments
 (or `enabled: false`) ignore taps and keys.
 
 ## Testing against it

@@ -5,6 +5,9 @@
 - **`MultiSegmentedControl`.** A multi-selection segmented control: each
   segment toggles on its own, with selected/enabled semantics and keyboard
   toggling.
+- **`MultiSegmentedControl` arrow keys.** Roving focus: one tab stop, arrow
+  keys move between enabled segments (RTL-aware), with `axis` and
+  `wrapNavigation`.
 
 ## 1.5.0
 
