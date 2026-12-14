@@ -21,16 +21,19 @@ class Segment {
   const Segment({
     required this.label,
     this.icon,
+    this.selectedIcon,
     this.iconWidget,
     this.child,
     this.badge,
     this.enabled = true,
+    this.flex = 1,
     this.semanticLabel,
     this.tooltip,
   }) : assert(
          icon == null || iconWidget == null,
          'Give a segment either an icon or an iconWidget, not both',
-       );
+       ),
+       assert(flex > 0, 'flex must be positive');
 
   /// The text shown in the segment.
   ///
@@ -40,6 +43,10 @@ class Segment {
 
   /// An optional icon shown before [label].
   final IconData? icon;
+
+  /// An icon shown instead of [icon] while the segment is selected — an
+  /// outlined icon that fills in, say. Falls back to [icon] when null.
+  final IconData? selectedIcon;
 
   /// A widget shown before [label], for icons this package cannot express as
   /// an [IconData] — an avatar, an SVG, a flag. Mutually exclusive with
@@ -59,6 +66,13 @@ class Segment {
   /// ignore taps.
   final bool enabled;
 
+  /// The share of the width this segment takes under
+  /// [SegmentSizing.equal], relative to the other segments' [flex]. With the
+  /// default of `1` everywhere the shares are equal; a segment of `2` is twice
+  /// as wide as one of `1`. Ignored by the content-sized modes and, in a
+  /// vertical control, in favour of the segment's content.
+  final double flex;
+
   /// Screen-reader label. Falls back to [label].
   final String? semanticLabel;
 
@@ -69,19 +83,23 @@ class Segment {
   Segment copyWith({
     String? label,
     IconData? icon,
+    IconData? selectedIcon,
     Widget? iconWidget,
     Widget? child,
     Widget? badge,
     bool? enabled,
+    double? flex,
     String? semanticLabel,
     String? tooltip,
   }) => Segment(
     label: label ?? this.label,
     icon: icon ?? this.icon,
+    selectedIcon: selectedIcon ?? this.selectedIcon,
     iconWidget: iconWidget ?? this.iconWidget,
     child: child ?? this.child,
     badge: badge ?? this.badge,
     enabled: enabled ?? this.enabled,
+    flex: flex ?? this.flex,
     semanticLabel: semanticLabel ?? this.semanticLabel,
     tooltip: tooltip ?? this.tooltip,
   );
@@ -92,6 +110,8 @@ class Segment {
       other is Segment &&
           other.label == label &&
           other.icon == icon &&
+          other.selectedIcon == selectedIcon &&
+          other.flex == flex &&
           other.iconWidget == iconWidget &&
           other.child == child &&
           other.badge == badge &&
@@ -103,6 +123,8 @@ class Segment {
   int get hashCode => Object.hash(
     label,
     icon,
+    selectedIcon,
+    flex,
     iconWidget,
     child,
     badge,
@@ -126,14 +148,18 @@ class SegmentPage {
     required String label,
     required this.child,
     IconData? icon,
+    IconData? selectedIcon,
     Widget? iconWidget,
     Widget? badge,
     bool enabled = true,
+    double flex = 1,
     String? semanticLabel,
     String? tooltip,
   }) : segment = Segment(
          label: label,
          icon: icon,
+         selectedIcon: selectedIcon,
+         flex: flex,
          iconWidget: iconWidget,
          badge: badge,
          enabled: enabled,
