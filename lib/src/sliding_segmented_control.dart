@@ -42,6 +42,7 @@ class SlidingSegmentedControl extends StatefulWidget {
     this.axis = Axis.horizontal,
     this.wrapNavigation = false,
     this.onDisabledSegmentTap,
+    this.onSegmentLongPress,
     this.enableDrag = true,
     this.enableFeedback = true,
     this.autofocus = false,
@@ -102,6 +103,10 @@ class SlidingSegmentedControl extends StatefulWidget {
   /// why it cannot be picked, say. Not called when the whole control is
   /// [enabled]`: false`.
   final ValueChanged<int>? onDisabledSegmentTap;
+
+  /// Called with the index of an enabled segment that was long-pressed — to
+  /// open a context menu, say. A long press does not change the selection.
+  final ValueChanged<int>? onSegmentLongPress;
 
   /// Whether the pill can be dragged between segments.
   ///
@@ -494,6 +499,9 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
           onDisabledTap: widget.enabled && widget.onDisabledSegmentTap != null
               ? () => widget.onDisabledSegmentTap!(i)
               : null,
+          onLongPress: widget.onSegmentLongPress == null
+              ? null
+              : () => widget.onSegmentLongPress!(i),
           onMove: _move,
           onMoveToEnd: _moveToEnd,
         ),
@@ -594,6 +602,7 @@ class _SegmentTile extends StatelessWidget {
     required this.axis,
     required this.onTap,
     required this.onDisabledTap,
+    required this.onLongPress,
     required this.onMove,
     required this.onMoveToEnd,
   });
@@ -613,6 +622,7 @@ class _SegmentTile extends StatelessWidget {
   final Axis axis;
   final VoidCallback onTap;
   final VoidCallback? onDisabledTap;
+  final VoidCallback? onLongPress;
   final ValueChanged<int> onMove;
   final void Function({required bool start}) onMoveToEnd;
 
@@ -774,6 +784,7 @@ class _SegmentTile extends StatelessWidget {
           key: SlidingSegmentedControl.segmentKey(index),
           behavior: HitTestBehavior.opaque,
           onTap: enabled ? onTap : onDisabledTap,
+          onLongPress: enabled ? onLongPress : null,
           child: content,
         ),
       ),

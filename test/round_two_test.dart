@@ -16,12 +16,14 @@ void main() {
     int selected = 0,
     ValueChanged<int>? onChanged,
     double? height,
+    ValueChanged<int>? onLongPress,
   }) => host(
     SlidingSegmentedControl(
       segments: segments,
       selectedIndex: selected,
       onSegmentChanged: onChanged ?? (_) {},
       height: height,
+      onSegmentLongPress: onLongPress,
     ),
   );
 
@@ -63,6 +65,46 @@ void main() {
         tester.getTopLeft(find.text('24h')).dy,
         greaterThan(tester.getTopLeft(find.text('Daily')).dy),
       );
+    });
+  });
+
+  group('onSegmentLongPress', () {
+    testWidgets('reports the long-pressed index without selecting it', (
+      tester,
+    ) async {
+      final pressed = <int>[];
+      final changed = <int>[];
+      await tester.pumpWidget(
+        control(
+          segments: const [Segment(label: 'A'), Segment(label: 'B')],
+          onChanged: changed.add,
+          onLongPress: pressed.add,
+        ),
+      );
+
+      await tester.longPress(seg(1));
+      await tester.pump();
+
+      expect(pressed, [1]);
+      expect(changed, isEmpty);
+    });
+
+    testWidgets('is not called for a disabled segment', (tester) async {
+      final pressed = <int>[];
+      await tester.pumpWidget(
+        control(
+          segments: const [
+            Segment(label: 'A'),
+            Segment(label: 'B', enabled: false),
+          ],
+          onLongPress: pressed.add,
+        ),
+      );
+
+      await tester.longPress(seg(1));
+      await tester.pump();
+
+      expect(pressed, isEmpty);
     });
   });
 }
