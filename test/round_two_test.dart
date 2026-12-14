@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sliding_segmented_control/sliding_segmented_control.dart';
@@ -204,6 +205,126 @@ void main() {
         ),
       );
       handle.dispose();
+    });
+    group('arrow keys', () {
+      Widget nav({
+        Axis axis = Axis.horizontal,
+        bool wrap = false,
+        TextDirection dir = TextDirection.ltr,
+        List<bool> enabled = const [true, true, true],
+        bool controlEnabled = true,
+      }) => host(
+        Directionality(
+          textDirection: dir,
+          child: MultiSegmentedControl(
+            axis: axis,
+            wrapNavigation: wrap,
+            enabled: controlEnabled,
+            segments: [
+              for (var i = 0; i < enabled.length; i++)
+                Segment(label: 'S$i', enabled: enabled[i]),
+            ],
+            selected: const {},
+            onChanged: (_) {},
+          ),
+        ),
+      );
+
+      bool focused(WidgetTester tester, int i) =>
+          Focus.of(tester.element(find.text('S$i'))).hasFocus;
+
+      Future<void> focusFirst(WidgetTester tester) async {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+
+      testWidgets('right and left move focus without toggling', (t) async {
+        final results = <Set<int>>[];
+        await t.pumpWidget(
+          host(
+            MultiSegmentedControl(
+              segments: const [
+                Segment(label: 'S0'),
+                Segment(label: 'S1'),
+              ],
+              selected: const {},
+              onChanged: results.add,
+            ),
+          ),
+        );
+        await focusFirst(t);
+        expect(focused(t, 0), isTrue);
+
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await t.pump();
+        expect(focused(t, 1), isTrue);
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await t.pump();
+        expect(focused(t, 0), isTrue);
+        expect(results, isEmpty);
+      });
+
+      testWidgets('stops at the ends without wrap', (t) async {
+        await t.pumpWidget(nav());
+        await focusFirst(t);
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await t.pump();
+        expect(focused(t, 0), isTrue);
+      });
+
+      testWidgets('wraps when wrapNavigation is set', (t) async {
+        await t.pumpWidget(nav(wrap: true));
+        await focusFirst(t);
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await t.pump();
+        expect(focused(t, 2), isTrue);
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await t.pump();
+        expect(focused(t, 0), isTrue);
+      });
+
+      testWidgets('skips disabled segments', (t) async {
+        await t.pumpWidget(nav(enabled: [true, false, true]));
+        await focusFirst(t);
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await t.pump();
+        expect(focused(t, 2), isTrue);
+      });
+
+      testWidgets('mirrors left and right under RTL', (t) async {
+        await t.pumpWidget(nav(dir: TextDirection.rtl));
+        await focusFirst(t);
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await t.pump();
+        expect(focused(t, 1), isTrue);
+      });
+
+      testWidgets('vertical uses up and down only', (t) async {
+        await t.pumpWidget(nav(axis: Axis.vertical));
+        await focusFirst(t);
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await t.pump();
+        expect(focused(t, 0), isTrue);
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await t.pump();
+        expect(focused(t, 1), isTrue);
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await t.pump();
+        expect(focused(t, 0), isTrue);
+      });
+
+      testWidgets('is a single tab stop that follows the last focus', (
+        t,
+      ) async {
+        await t.pumpWidget(nav());
+        await focusFirst(t);
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await t.pump();
+        // One tab stop: Tab cycles back to the remembered segment, not S2.
+        await t.sendKeyEvent(LogicalKeyboardKey.tab);
+        await t.pump();
+        expect(focused(t, 1), isTrue);
+      });
     });
   });
 }

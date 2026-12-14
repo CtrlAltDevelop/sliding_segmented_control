@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'segment.dart';
@@ -18,7 +19,11 @@ import 'segmented_control_theme.dart';
 /// ```
 ///
 /// Looks come from [SegmentedControlTheme], like the single-select control.
-class MultiSegmentedControl extends StatelessWidget {
+///
+/// The control is one tab stop, like [SlidingSegmentedControl]: Tab reaches the
+/// last focused segment, and the arrow keys move focus (without toggling) to
+/// the next enabled one. Space / Enter toggles the focused segment.
+class MultiSegmentedControl extends StatefulWidget {
   const MultiSegmentedControl({
     super.key,
     required this.segments,
@@ -26,6 +31,8 @@ class MultiSegmentedControl extends StatelessWidget {
     required this.onChanged,
     this.enabled = true,
     this.height,
+    this.axis = Axis.horizontal,
+    this.wrapNavigation = false,
   }) : assert(segments.length > 0, 'segments must not be empty');
 
   /// The segments, laid out in equal shares of the width.
@@ -43,28 +50,123 @@ class MultiSegmentedControl extends StatelessWidget {
   /// Overrides [SegmentedControlTheme.height].
   final double? height;
 
+  /// [Axis.vertical] stacks the segments in a column and moves focus with the
+  /// up and down arrow keys instead of left and right. [height] is ignored.
+  final Axis axis;
+
+  /// Whether the arrow keys wrap from the last enabled segment to the first,
+  /// and back.
+  final bool wrapNavigation;
+
+  @override
+  State<MultiSegmentedControl> createState() => _MultiSegmentedControlState();
+}
+
+class _MoveFocusIntent extends Intent {
+  const _MoveFocusIntent(this.delta);
+  final int delta;
+}
+
+class _MultiSegmentedControlState extends State<MultiSegmentedControl> {
+  final List<FocusNode> _nodes = [];
+
+  /// The segment that holds the control's single tab stop.
+  int _roving = 0;
+
+  static const _horizontalShortcuts = <ShortcutActivator, Intent>{
+    SingleActivator(LogicalKeyboardKey.arrowLeft): _MoveFocusIntent(-1),
+    SingleActivator(LogicalKeyboardKey.arrowRight): _MoveFocusIntent(1),
+  };
+
+  static const _verticalShortcuts = <ShortcutActivator, Intent>{
+    SingleActivator(LogicalKeyboardKey.arrowUp): _MoveFocusIntent(-1),
+    SingleActivator(LogicalKeyboardKey.arrowDown): _MoveFocusIntent(1),
+  };
+
+  @override
+  void dispose() {
+    for (final node in _nodes) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  bool _active(int i) =>
+      widget.enabled &&
+      widget.segments[i].enabled &&
+      !widget.segments[i].loading;
+
+  /// Keeps one focus node per segment.
+  void _syncNodes() {
+    while (_nodes.length < widget.segments.length) {
+      _nodes.add(FocusNode(debugLabel: 'Segment ${_nodes.length}'));
+    }
+    while (_nodes.length > widget.segments.length) {
+      _nodes.removeLast().dispose();
+    }
+  }
+
+  /// [_roving] if it can still take focus, else the first segment that can.
+  int get _tabStop {
+    if (_roving < widget.segments.length && _active(_roving)) return _roving;
+    return List.generate(
+      widget.segments.length,
+      (i) => i,
+    ).firstWhere(_active, orElse: () => 0);
+  }
+
   void _toggle(int index) {
-    final next = {...selected};
+    final next = {...widget.selected};
     if (!next.add(index)) next.remove(index);
-    onChanged(next);
+    widget.onChanged(next);
+  }
+
+  /// Moves focus to the next enabled segment [delta] steps away.
+  void _move(int from, int delta) {
+    final rtl =
+        widget.axis == Axis.horizontal &&
+        Directionality.of(context) == TextDirection.rtl;
+    final step = rtl ? -delta : delta;
+    final count = widget.segments.length;
+    for (var n = 1; n < count; n++) {
+      var i = from + step * n;
+      if (widget.wrapNavigation) {
+        i %= count;
+      } else if (i < 0 || i >= count) {
+        return;
+      }
+      if (_active(i)) {
+        _nodes[i].requestFocus();
+        return;
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = SegmentedControlTheme.of(context).copyWith(height: height);
+    _syncNodes();
+    final tabStop = _tabStop;
+    for (var i = 0; i < _nodes.length; i++) {
+      _nodes[i].skipTraversal = i != tabStop;
+    }
+    final vertical = widget.axis == Axis.vertical;
+    final theme = SegmentedControlTheme.of(
+      context,
+    ).copyWith(height: widget.height);
     final textTheme = Theme.of(context).textTheme;
 
     return Container(
-      height: theme.height,
+      height: vertical ? null : theme.height,
       padding: theme.trackPadding,
       clipBehavior: Clip.antiAlias,
       decoration: ShapeDecoration(
         color: theme.trackColor,
         shape: theme.resolvedTrackShape,
       ),
-      child: Row(
+      child: Flex(
+        direction: widget.axis,
         children: [
-          for (var i = 0; i < segments.length; i++)
+          for (var i = 0; i < widget.segments.length; i++)
             Expanded(child: _tile(i, theme, textTheme)),
         ],
       ),
@@ -72,9 +174,9 @@ class MultiSegmentedControl extends StatelessWidget {
   }
 
   Widget _tile(int i, SegmentedControlTheme theme, TextTheme textTheme) {
-    final segment = segments[i];
-    final on = selected.contains(i);
-    final active = enabled && segment.enabled && !segment.loading;
+    final segment = widget.segments[i];
+    final on = widget.selected.contains(i);
+    final active = _active(i);
     final color = theme.colorFor(selected: on, enabled: active);
     final style = theme.resolvedLabelStyle(
       textTheme,
@@ -92,7 +194,14 @@ class MultiSegmentedControl extends StatelessWidget {
       onTap: active ? () => _toggle(i) : null,
       child: FocusableActionDetector(
         enabled: active,
+        focusNode: _nodes[i],
         descendantsAreFocusable: false,
+        onFocusChange: (focused) {
+          if (focused && _roving != i) setState(() => _roving = i);
+        },
+        shortcuts: widget.axis == Axis.vertical
+            ? _verticalShortcuts
+            : _horizontalShortcuts,
         mouseCursor: active
             ? SystemMouseCursors.click
             : SystemMouseCursors.basic,
@@ -100,6 +209,12 @@ class MultiSegmentedControl extends StatelessWidget {
           ActivateIntent: CallbackAction<ActivateIntent>(
             onInvoke: (_) {
               _toggle(i);
+              return null;
+            },
+          ),
+          _MoveFocusIntent: CallbackAction<_MoveFocusIntent>(
+            onInvoke: (intent) {
+              _move(i, intent.delta);
               return null;
             },
           ),
