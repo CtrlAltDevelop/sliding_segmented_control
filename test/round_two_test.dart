@@ -150,4 +150,60 @@ void main() {
       expect(line, findsNothing);
     });
   });
+
+  group('MultiSegmentedControl', () {
+    Widget multi(Set<int> selected, ValueChanged<Set<int>> onChanged) => host(
+      MultiSegmentedControl(
+        segments: const [
+          Segment(label: 'A'),
+          Segment(label: 'B'),
+          Segment(label: 'C', enabled: false),
+        ],
+        selected: selected,
+        onChanged: onChanged,
+      ),
+    );
+
+    testWidgets('toggles segments on and off', (tester) async {
+      final results = <Set<int>>[];
+      await tester.pumpWidget(multi({0}, results.add));
+
+      await tester.tap(find.text('B'));
+      await tester.tap(find.text('A'));
+
+      expect(results, [
+        {0, 1},
+        <int>{},
+      ]);
+    });
+
+    testWidgets('ignores disabled segments', (tester) async {
+      final results = <Set<int>>[];
+      await tester.pumpWidget(multi({0}, results.add));
+
+      await tester.tap(find.text('C'));
+
+      expect(results, isEmpty);
+    });
+
+    testWidgets('exposes selected state to semantics', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(multi({1}, (_) {}));
+
+      expect(
+        tester.getSemantics(find.text('B')),
+        matchesSemantics(
+          label: 'B',
+          isButton: true,
+          isSelected: true,
+          isEnabled: true,
+          hasEnabledState: true,
+          hasSelectedState: true,
+          hasTapAction: true,
+          isFocusable: true,
+        ),
+      );
+      handle.dispose();
+    });
+  });
 }
