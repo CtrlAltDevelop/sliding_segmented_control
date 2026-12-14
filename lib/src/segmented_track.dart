@@ -1,5 +1,7 @@
+// ignore_for_file: prefer_initializing_formals
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -26,6 +28,9 @@ class SegmentedTrack extends MultiChildRenderObjectWidget {
     required this.textDirection,
     required Widget indicator,
     required List<Widget> segments,
+    this.axis = Axis.horizontal,
+    this.flexes,
+    this.minSegmentExtent = 0,
   }) : super(children: [indicator, ...segments]);
 
   /// Where the indicator sits, as a continuous index into the segments: `1.0`
@@ -38,12 +43,26 @@ class SegmentedTrack extends MultiChildRenderObjectWidget {
   /// Which way the segments run.
   final TextDirection textDirection;
 
+  /// The main axis: horizontal for a row of segments, vertical for a column.
+  final Axis axis;
+
+  /// Relative share of each segment under [SegmentSizing.equal]. Null means
+  /// every segment takes the same share.
+  final List<double>? flexes;
+
+  /// The least main-axis extent of a segment when [axis] is vertical, where
+  /// the track has no fixed height to share out.
+  final double minSegmentExtent;
+
   @override
   RenderSegmentedTrack createRenderObject(BuildContext context) =>
       RenderSegmentedTrack(
         position: position,
         sizing: sizing,
         textDirection: textDirection,
+        axis: axis,
+        flexes: flexes,
+        minSegmentExtent: minSegmentExtent,
       );
 
   @override
@@ -54,7 +73,10 @@ class SegmentedTrack extends MultiChildRenderObjectWidget {
     renderObject
       ..position = position
       ..sizing = sizing
-      ..textDirection = textDirection;
+      ..textDirection = textDirection
+      ..axis = axis
+      ..flexes = flexes
+      ..minSegmentExtent = minSegmentExtent;
   }
 }
 
@@ -62,6 +84,11 @@ class SegmentedTrack extends MultiChildRenderObjectWidget {
 class SegmentedTrackParentData extends ContainerBoxParentData<RenderBox> {}
 
 /// The render object behind [SegmentedTrack].
+///
+/// Segment measurements are cached: a change of [position] alone — which is
+/// every frame of the indicator's slide — only re-places the indicator, and
+/// the segments are laid out again only when their constraints, their own
+/// size or the track's configuration change.
 class RenderSegmentedTrack extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, SegmentedTrackParentData>,
@@ -70,21 +97,25 @@ class RenderSegmentedTrack extends RenderBox
     required double position,
     required SegmentSizing sizing,
     required TextDirection textDirection,
+    Axis axis = Axis.horizontal,
+    List<double>? flexes,
+    double minSegmentExtent = 0,
   }) // Named parameters cannot be private, so these cannot be initialising
     // formals.
-    // ignore: prefer_initializing_formals
     : _position = position,
-       // ignore: prefer_initializing_formals
        _sizing = sizing,
-       // ignore: prefer_initializing_formals
-       _textDirection = textDirection;
+       _textDirection = textDirection,
+       _axis = axis,
+       _flexes = flexes,
+       _minSegmentExtent = minSegmentExtent;
 
   double _position;
   double get position => _position;
   set position(double value) {
     if (_position == value) return;
     _position = value;
-    markNeedsLayout();
+    // The indicator moves; the segments stay as they are.
+    super.markNeedsLayout();
   }
 
   SegmentSizing _sizing;
@@ -103,20 +134,74 @@ class RenderSegmentedTrack extends RenderBox
     markNeedsLayout();
   }
 
-  /// The visual left edge of each segment, in this box's coordinates. Filled
-  /// in by layout, and read by the drag handler to turn a pointer position
-  /// into an index.
-  List<double> get segmentLefts => List.unmodifiable(_lefts);
-  final List<double> _lefts = [];
+  Axis _axis;
+  Axis get axis => _axis;
+  set axis(Axis value) {
+    if (_axis == value) return;
+    _axis = value;
+    markNeedsLayout();
+  }
 
-  /// The width of each segment, in the same order as [segmentLefts].
-  List<double> get segmentWidths => List.unmodifiable(_widths);
-  final List<double> _widths = [];
+  List<double>? _flexes;
+  List<double>? get flexes => _flexes;
+  set flexes(List<double>? value) {
+    if (listEquals(_flexes, value)) return;
+    _flexes = value;
+    markNeedsLayout();
+  }
+
+  double _minSegmentExtent;
+  double get minSegmentExtent => _minSegmentExtent;
+  set minSegmentExtent(double value) {
+    if (_minSegmentExtent == value) return;
+    _minSegmentExtent = value;
+    markNeedsLayout();
+  }
+
+  /// How many times the segments have been measured and laid out, as opposed
+  /// to only the indicator being moved.
+  @visibleForTesting
+  int segmentLayoutCount = 0;
+
+  /// Whether the cached segment layout is stale. Set by anything that can
+  /// change it; cleared once the segments have been laid out again.
+  bool _segmentsDirty = true;
+  BoxConstraints? _cachedConstraints;
+
+  @override
+  void markNeedsLayout() {
+    _segmentsDirty = true;
+    super.markNeedsLayout();
+  }
+
+  /// The start edge of each segment along the main axis, in this box's
+  /// coordinates (the visual left, for a horizontal track).
+  List<double> get segmentLefts => List.unmodifiable(_starts);
+  final List<double> _starts = [];
+
+  /// The main-axis extent of each segment (its width, when horizontal), in
+  /// the same order as [segmentLefts].
+  List<double> get segmentWidths => List.unmodifiable(_extents);
+  final List<double> _extents = [];
 
   /// How many segments the track holds — every child but the indicator.
   int get segmentCount => math.max(childCount - 1, 0);
 
-  bool get _rtl => textDirection == TextDirection.rtl;
+  bool get _vertical => axis == Axis.vertical;
+  bool get _rtl => !_vertical && textDirection == TextDirection.rtl;
+
+  double _flexOf(int i) {
+    final list = _flexes;
+    return list != null && i < list.length ? list[i] : 1;
+  }
+
+  double get _flexSum {
+    var sum = 0.0;
+    for (var i = 0; i < segmentCount; i++) {
+      sum += _flexOf(i);
+    }
+    return sum;
+  }
 
   @override
   void setupParentData(RenderBox child) {
@@ -134,6 +219,8 @@ class RenderSegmentedTrack extends RenderBox
     }
   }
 
+  // --- Intrinsics ----------------------------------------------------------
+
   @override
   double computeMinIntrinsicWidth(double height) =>
       _intrinsicWidth(height, min: true);
@@ -145,15 +232,21 @@ class RenderSegmentedTrack extends RenderBox
   double _intrinsicWidth(double height, {required bool min}) {
     var total = 0.0;
     var widest = 0.0;
+    var widestShare = 0.0;
+    var i = 0;
     for (final segment in _segments) {
       final width = min
           ? segment.getMinIntrinsicWidth(height)
           : segment.getMaxIntrinsicWidth(height);
       total += width;
       widest = math.max(widest, width);
+      // Equal shares are sized by the segment that needs the most per flex.
+      widestShare = math.max(widestShare, width / _flexOf(i));
+      i++;
     }
-    // Equal segments are all as wide as the widest one needs to be.
-    return sizing == SegmentSizing.equal ? widest * segmentCount : total;
+    // A vertical track is as wide as its widest segment.
+    if (_vertical) return widest;
+    return sizing == SegmentSizing.equal ? widestShare * _flexSum : total;
   }
 
   @override
@@ -163,6 +256,9 @@ class RenderSegmentedTrack extends RenderBox
   double computeMaxIntrinsicHeight(double width) => _intrinsicHeight(width);
 
   double _intrinsicHeight(double width) {
+    if (_vertical) {
+      return _verticalMainExtents(width).fold(0.0, (sum, h) => sum + h);
+    }
     var tallest = 0.0;
     for (final segment in _segments) {
       tallest = math.max(tallest, segment.getMaxIntrinsicHeight(width));
@@ -170,9 +266,53 @@ class RenderSegmentedTrack extends RenderBox
     return tallest;
   }
 
+  // --- Vertical sizing -----------------------------------------------------
+
+  /// Each segment's height in a vertical track, for a track [cross] wide and
+  /// before any squeezing to fit a bounded height.
+  List<double> _verticalMainExtents(double cross) {
+    final natural = [
+      for (final segment in _segments)
+        math.max(minSegmentExtent, segment.getMaxIntrinsicHeight(cross)),
+    ];
+    if (sizing != SegmentSizing.equal) return natural;
+    final unit = natural.fold<double>(0, (m, h) => math.max(m, h));
+    return [for (var i = 0; i < natural.length; i++) unit * _flexOf(i)];
+  }
+
+  double _verticalCross(BoxConstraints constraints) {
+    if (constraints.hasTightWidth) return constraints.maxWidth;
+    var widest = 0.0;
+    for (final segment in _segments) {
+      widest = math.max(widest, segment.getMaxIntrinsicWidth(double.infinity));
+    }
+    return constraints.constrainWidth(widest);
+  }
+
+  /// Fits [extents] to a bounded main-axis [constraints]: squeezed
+  /// proportionally when too long, stretched to a tight height.
+  List<double> _fitVertical(List<double> extents, BoxConstraints constraints) {
+    final total = extents.fold(0.0, (sum, h) => sum + h);
+    if (total == 0 || !constraints.hasBoundedHeight) return extents;
+    final target = constraints.hasTightHeight || total > constraints.maxHeight
+        ? constraints.maxHeight
+        : total;
+    final scale = target / total;
+    return [for (final h in extents) h * scale];
+  }
+
   @override
   Size computeDryLayout(BoxConstraints constraints) {
     if (segmentCount == 0) return constraints.smallest;
+
+    if (_vertical) {
+      final cross = _verticalCross(constraints);
+      final extents = _fitVertical(_verticalMainExtents(cross), constraints);
+      return Size(
+        cross,
+        constraints.constrainHeight(extents.fold(0.0, (sum, h) => sum + h)),
+      );
+    }
 
     final height = constraints.hasBoundedHeight
         ? constraints.maxHeight
@@ -207,15 +347,67 @@ class RenderSegmentedTrack extends RenderBox
     );
   }
 
+  // --- Layout --------------------------------------------------------------
+
   @override
   void performLayout() {
-    _lefts.clear();
-    _widths.clear();
     if (segmentCount == 0) {
+      _starts.clear();
+      _extents.clear();
       size = constraints.smallest;
       return;
     }
 
+    if (_segmentsDirty || constraints != _cachedConstraints) {
+      _layoutSegments();
+      _cachedConstraints = constraints;
+      _segmentsDirty = false;
+    }
+    _layoutIndicator();
+  }
+
+  /// Measures and places every segment, and records their extents.
+  void _layoutSegments() {
+    segmentLayoutCount++;
+    _starts.clear();
+    _extents.clear();
+
+    final extents = _vertical ? _layoutVertical() : _layoutHorizontal();
+
+    // Place each segment, mapping logical order onto visual position so that
+    // a right-to-left track runs the other way.
+    final mainSize = _vertical ? size.height : size.width;
+    var at = 0.0;
+    var i = 0;
+    for (final segment in _segments) {
+      final start = _rtl ? mainSize - at - extents[i] : at;
+      (segment.parentData! as SegmentedTrackParentData).offset = _vertical
+          ? Offset(0, start)
+          : Offset(start, 0);
+      _starts.add(start);
+      _extents.add(extents[i]);
+      at += extents[i];
+      i++;
+    }
+  }
+
+  List<double> _layoutVertical() {
+    final cross = _verticalCross(constraints);
+    final extents = _fitVertical(_verticalMainExtents(cross), constraints);
+    for (final entry in _segments.indexed) {
+      entry.$2.layout(
+        BoxConstraints.tightFor(width: cross, height: extents[entry.$1]),
+        parentUsesSize: true,
+      );
+    }
+    size = Size(
+      cross,
+      constraints.constrainHeight(extents.fold(0.0, (sum, h) => sum + h)),
+    );
+    return extents;
+  }
+
+  List<double> _layoutHorizontal() {
     final height = constraints.hasBoundedHeight
         ? constraints.maxHeight
         : _intrinsicHeight(constraints.maxWidth);
@@ -227,13 +419,16 @@ class RenderSegmentedTrack extends RenderBox
       final total = constraints.hasBoundedWidth
           ? constraints.maxWidth
           : _intrinsicWidth(height, min: false);
-      final each = total / segmentCount;
+      final sum = _flexSum;
+      var i = 0;
       for (final segment in _segments) {
+        final each = total * _flexOf(i) / sum;
         segment.layout(
           BoxConstraints.tightFor(width: each, height: height),
           parentUsesSize: true,
         );
         widths.add(each);
+        i++;
       }
     } else {
       for (final segment in _segments) {
@@ -269,29 +464,12 @@ class RenderSegmentedTrack extends RenderBox
       widths.fold(0.0, (sum, each) => sum + each),
     );
     size = Size(width, constraints.constrainHeight(height));
-
-    // Place each segment, mapping logical order onto visual position so that
-    // a right-to-left track runs the other way.
-    var x = 0.0;
-    var i = 0;
-    for (final segment in _segments) {
-      final left = _rtl ? size.width - x - widths[i] : x;
-      (segment.parentData! as SegmentedTrackParentData).offset = Offset(
-        left,
-        0,
-      );
-      _lefts.add(left);
-      _widths.add(widths[i]);
-      x += widths[i];
-      i++;
-    }
-
-    _layoutIndicator(height);
+    return widths;
   }
 
   /// Sizes and places the indicator on the rect [position] names, which for a
   /// fractional position is the lerp of the two segments it sits between.
-  void _layoutIndicator(double height) {
+  void _layoutIndicator() {
     final indicator = firstChild;
     if (indicator == null) return;
 
@@ -300,39 +478,43 @@ class RenderSegmentedTrack extends RenderBox
     final high = math.min(low + 1, segmentCount - 1);
     final t = clamped - low;
 
-    final width = _lerp(_widths[low], _widths[high], t);
-    final left = _lerp(_lefts[low], _lefts[high], t);
+    final extent = _lerp(_extents[low], _extents[high], t);
+    final start = _lerp(_starts[low], _starts[high], t);
 
-    indicator.layout(BoxConstraints.tightFor(width: width, height: height));
-    (indicator.parentData! as SegmentedTrackParentData).offset = Offset(
-      left,
-      0,
+    indicator.layout(
+      _vertical
+          ? BoxConstraints.tightFor(width: size.width, height: extent)
+          : BoxConstraints.tightFor(width: extent, height: size.height),
     );
+    (indicator.parentData! as SegmentedTrackParentData).offset = _vertical
+        ? Offset(0, start)
+        : Offset(start, 0);
   }
 
   static double _lerp(double a, double b, double t) => a + (b - a) * t;
 
-  /// The visual centre of the segment — or point between segments — at
-  /// [position].
+  /// The centre, along the main axis, of the segment — or point between
+  /// segments — at [position].
   double centerForPosition(double position) {
-    if (_widths.isEmpty) return 0;
+    if (_extents.isEmpty) return 0;
     final clamped = position.clamp(0, segmentCount - 1).toDouble();
     final low = clamped.floor();
     final high = math.min(low + 1, segmentCount - 1);
     final t = clamped - low;
     return _lerp(
-      _lefts[low] + _widths[low] / 2,
-      _lefts[high] + _widths[high] / 2,
+      _starts[low] + _extents[low] / 2,
+      _starts[high] + _extents[high] / 2,
       t,
     );
   }
 
-  /// The continuous position whose centre falls on [x], the inverse of
-  /// [centerForPosition]. Used to make the indicator follow a drag.
+  /// The continuous position whose centre falls on main-axis coordinate [x],
+  /// the inverse of [centerForPosition]. Used to make the indicator follow a
+  /// drag.
   double positionForCenter(double x) {
     if (segmentCount < 2) return 0;
     final centers = [
-      for (var i = 0; i < segmentCount; i++) _lefts[i] + _widths[i] / 2,
+      for (var i = 0; i < segmentCount; i++) _starts[i] + _extents[i] / 2,
     ];
     // Centres ascend left-to-right and descend right-to-left; bracketing by
     // sign works either way round.
@@ -346,7 +528,8 @@ class RenderSegmentedTrack extends RenderBox
         : segmentCount - 1;
   }
 
-  /// The index of the segment under [x], for a tap or the end of a drag.
+  /// The index of the segment under main-axis coordinate [x], for a tap or
+  /// the end of a drag.
   int indexForOffset(double x) =>
       positionForCenter(x).round().clamp(0, math.max(segmentCount - 1, 0));
 
