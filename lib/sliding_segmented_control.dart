@@ -15,7 +15,9 @@
 /// from the ambient `ColorScheme`.
 library;
 
+export 'src/multi_segmented_control.dart';
 export 'src/segment.dart';
+export 'src/segment_indicator_style.dart';
 export 'src/segment_sizing.dart';
 export 'src/segmented_body.dart';
 export 'src/segmented_body_transition.dart';

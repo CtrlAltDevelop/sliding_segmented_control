@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'segment.dart';
+import 'segment_indicator_style.dart';
 import 'segment_sizing.dart';
 import 'segmented_control_theme.dart';
 import 'segmented_track.dart';
@@ -39,6 +40,12 @@ class SlidingSegmentedControl extends StatefulWidget {
     required this.onSegmentChanged,
     this.enabled = true,
     this.sizing = SegmentSizing.equal,
+    this.axis = Axis.horizontal,
+    this.wrapNavigation = false,
+    this.onDisabledSegmentTap,
+    this.onSegmentLongPress,
+    this.indicatorStyle = SegmentIndicatorStyle.pill,
+    this.underlineThickness = 2,
     this.enableDrag = true,
     this.enableFeedback = true,
     this.autofocus = false,
@@ -81,6 +88,35 @@ class SlidingSegmentedControl extends StatefulWidget {
 
   /// How the segments share the control's width. Equal shares by default.
   final SegmentSizing sizing;
+
+  /// The direction the segments run: [Axis.horizontal] for a row, the
+  /// default, or [Axis.vertical] for a column.
+  ///
+  /// A vertical control shrink-wraps its widest segment unless its width is
+  /// constrained, gives every segment at least the theme's `height`, and is
+  /// moved with the up and down arrow keys. [sizing] still applies along the
+  /// column: `scrollable` needs a bounded height.
+  final Axis axis;
+
+  /// Whether the arrow keys wrap from the last enabled segment to the first,
+  /// and back, rather than stopping at the ends.
+  final bool wrapNavigation;
+
+  /// Called with the index of a disabled segment that was tapped — to explain
+  /// why it cannot be picked, say. Not called when the whole control is
+  /// [enabled]`: false`.
+  final ValueChanged<int>? onDisabledSegmentTap;
+
+  /// Called with the index of an enabled segment that was long-pressed — to
+  /// open a context menu, say. A long press does not change the selection.
+  final ValueChanged<int>? onSegmentLongPress;
+
+  /// Whether the selection is a filled pill or an underline.
+  final SegmentIndicatorStyle indicatorStyle;
+
+  /// Thickness of the line when [indicatorStyle] is
+  /// [SegmentIndicatorStyle.underline].
+  final double underlineThickness;
 
   /// Whether the pill can be dragged between segments.
   ///
@@ -155,6 +191,9 @@ class SlidingSegmentedControl extends StatefulWidget {
 
   /// Key on the sliding indicator, so host tests can find and measure it.
   static const Key indicatorKey = Key('sliding_segmented_control.indicator');
+
+  /// Key on the underline drawn by [SegmentIndicatorStyle.underline].
+  static const Key underlineKey = Key('sliding_segmented_control.underline');
 
   /// Key on the segment at [index], so host tests can find and measure it.
   static Key segmentKey(int index) =>
@@ -256,7 +295,9 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
   }
 
   bool _selectable(int index) =>
-      widget.enabled && widget.segments[index].enabled;
+      widget.enabled &&
+      widget.segments[index].enabled &&
+      !widget.segments[index].loading;
 
   /// Reports [index] as the new selection, and moves the indicator there.
   ///
@@ -280,10 +321,16 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
 
   // --- Dragging ------------------------------------------------------------
 
+  /// [global] along the main axis, in the track's own coordinates.
+  double _mainCoordinate(RenderSegmentedTrack track, Offset global) {
+    final local = track.globalToLocal(global);
+    return widget.axis == Axis.vertical ? local.dy : local.dx;
+  }
+
   void _onDragStart(DragStartDetails details) {
     final track = _track;
     if (track == null || !widget.enableDrag || !widget.enabled) return;
-    final x = track.globalToLocal(details.globalPosition).dx;
+    final x = _mainCoordinate(track, details.globalPosition);
     // Only the pill is draggable; a press anywhere else is a tap.
     if (track.indexForOffset(x) != widget.selectedIndex) return;
     setState(() {
@@ -296,7 +343,7 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
   void _onDragUpdate(DragUpdateDetails details) {
     final track = _track;
     if (track == null || !_dragging) return;
-    final x = track.globalToLocal(details.globalPosition).dx;
+    final x = _mainCoordinate(track, details.globalPosition);
     final centre =
         track.centerForPosition(_dragStartPosition!) + (x - _dragStartPointer!);
     final position = track
@@ -334,15 +381,21 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
 
   // --- Keyboard ------------------------------------------------------------
 
-  /// Selects the next enabled segment [delta] steps away, wrapping at neither
-  /// end, and moves focus with it.
+  /// Selects the next enabled segment [delta] steps away and moves focus with
+  /// it. Stops at the ends, or wraps round when [wrapNavigation] is set.
   void _move(int delta) {
-    if (Directionality.of(context) == TextDirection.rtl) delta = -delta;
-    for (
-      var i = widget.selectedIndex + delta;
-      i >= 0 && i < widget.segments.length;
-      i += delta
-    ) {
+    final rtl =
+        widget.axis == Axis.horizontal &&
+        Directionality.of(context) == TextDirection.rtl;
+    final step = rtl ? -delta : delta;
+    final count = widget.segments.length;
+    for (var n = 1; n < count; n++) {
+      var i = widget.selectedIndex + step * n;
+      if (widget.wrapNavigation) {
+        i %= count;
+      } else if (i < 0 || i >= count) {
+        return;
+      }
       if (_selectable(i)) {
         _nodes[i].requestFocus();
         _select(i, feedback: true);
@@ -418,13 +471,23 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
     final indicator = RepaintBoundary(
       child: SizedBox(
         key: SlidingSegmentedControl.indicatorKey,
-        child: DecoratedBox(
-          decoration: ShapeDecoration(
-            color: theme.indicatorColor,
-            shape: theme.resolvedIndicatorShape,
-            shadows: theme.indicatorShadows,
-          ),
-        ),
+        child: widget.indicatorStyle == SegmentIndicatorStyle.underline
+            ? Align(
+                alignment: AlignmentDirectional.bottomStart,
+                child: SizedBox(
+                  key: SlidingSegmentedControl.underlineKey,
+                  width: double.infinity,
+                  height: widget.underlineThickness,
+                  child: ColoredBox(color: theme.indicatorColor),
+                ),
+              )
+            : DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: theme.indicatorColor,
+                  shape: theme.resolvedIndicatorShape,
+                  shadows: theme.indicatorShadows,
+                ),
+              ),
       ),
     );
 
@@ -454,7 +517,14 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
           onFocus: (on) {
             if (mounted) setState(() => _focused = on ? i : null);
           },
+          axis: widget.axis,
           onTap: () => _select(i),
+          onDisabledTap: widget.enabled && widget.onDisabledSegmentTap != null
+              ? () => widget.onDisabledSegmentTap!(i)
+              : null,
+          onLongPress: widget.onSegmentLongPress == null
+              ? null
+              : () => widget.onSegmentLongPress!(i),
           onMove: _move,
           onMoveToEnd: _moveToEnd,
         ),
@@ -467,6 +537,9 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
         position: _position.value,
         sizing: widget.sizing,
         textDirection: textDirection,
+        axis: widget.axis,
+        flexes: [for (final segment in widget.segments) segment.flex],
+        minSegmentExtent: theme.height,
         indicator: indicator,
         segments: segments,
       ),
@@ -475,15 +548,18 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
     if (widget.sizing == SegmentSizing.scrollable) {
       track = SingleChildScrollView(
         controller: widget.scrollController,
-        scrollDirection: Axis.horizontal,
+        scrollDirection: widget.axis,
         physics: const ClampingScrollPhysics(),
         child: track,
       );
     }
 
+    final vertical = widget.axis == Axis.vertical;
     Widget control = Container(
-      width: widget.sizing == SegmentSizing.intrinsic ? null : double.infinity,
-      height: theme.height,
+      width: vertical || widget.sizing == SegmentSizing.intrinsic
+          ? null
+          : double.infinity,
+      height: vertical ? null : theme.height,
       padding: theme.trackPadding,
       clipBehavior: Clip.antiAlias,
       decoration: ShapeDecoration(
@@ -498,10 +574,14 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
         // The pill has to track the pointer from where it first touched
         // down, slop included, or it lags the finger by 18 logical pixels.
         dragStartBehavior: DragStartBehavior.down,
-        onHorizontalDragStart: _onDragStart,
-        onHorizontalDragUpdate: _onDragUpdate,
-        onHorizontalDragEnd: _onDragEnd,
-        onHorizontalDragCancel: _onDragCancel,
+        onHorizontalDragStart: vertical ? null : _onDragStart,
+        onHorizontalDragUpdate: vertical ? null : _onDragUpdate,
+        onHorizontalDragEnd: vertical ? null : _onDragEnd,
+        onHorizontalDragCancel: vertical ? null : _onDragCancel,
+        onVerticalDragStart: vertical ? _onDragStart : null,
+        onVerticalDragUpdate: vertical ? _onDragUpdate : null,
+        onVerticalDragEnd: vertical ? _onDragEnd : null,
+        onVerticalDragCancel: vertical ? _onDragCancel : null,
         child: control,
       );
     }
@@ -542,7 +622,10 @@ class _SegmentTile extends StatelessWidget {
     required this.autofocus,
     required this.onHover,
     required this.onFocus,
+    required this.axis,
     required this.onTap,
+    required this.onDisabledTap,
+    required this.onLongPress,
     required this.onMove,
     required this.onMoveToEnd,
   });
@@ -559,15 +642,28 @@ class _SegmentTile extends StatelessWidget {
   final bool autofocus;
   final ValueChanged<bool> onHover;
   final ValueChanged<bool> onFocus;
+  final Axis axis;
   final VoidCallback onTap;
+  final VoidCallback? onDisabledTap;
+  final VoidCallback? onLongPress;
   final ValueChanged<int> onMove;
   final void Function({required bool start}) onMoveToEnd;
 
-  static const Map<ShortcutActivator, Intent> _shortcuts = {
-    SingleActivator(LogicalKeyboardKey.arrowLeft): _MoveSelectionIntent(-1),
-    SingleActivator(LogicalKeyboardKey.arrowRight): _MoveSelectionIntent(1),
+  static const Map<ShortcutActivator, Intent> _ends = {
     SingleActivator(LogicalKeyboardKey.home): _MoveToEndIntent(start: true),
     SingleActivator(LogicalKeyboardKey.end): _MoveToEndIntent(start: false),
+  };
+
+  static const Map<ShortcutActivator, Intent> _horizontalShortcuts = {
+    SingleActivator(LogicalKeyboardKey.arrowLeft): _MoveSelectionIntent(-1),
+    SingleActivator(LogicalKeyboardKey.arrowRight): _MoveSelectionIntent(1),
+    ..._ends,
+  };
+
+  static const Map<ShortcutActivator, Intent> _verticalShortcuts = {
+    SingleActivator(LogicalKeyboardKey.arrowUp): _MoveSelectionIntent(-1),
+    SingleActivator(LogicalKeyboardKey.arrowDown): _MoveSelectionIntent(1),
+    ..._ends,
   };
 
   @override
@@ -579,13 +675,21 @@ class _SegmentTile extends StatelessWidget {
       enabled: enabled,
     );
 
+    final icon = selected ? segment.selectedIcon ?? segment.icon : segment.icon;
     Widget content =
         segment.child ??
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (segment.icon != null) ...[
-              Icon(segment.icon, size: theme.iconSize, color: color),
+            if (segment.loading) ...[
+              SizedBox(
+                width: theme.iconSize,
+                height: theme.iconSize,
+                child: CircularProgressIndicator(strokeWidth: 2, color: color),
+              ),
+              SizedBox(width: theme.iconLabelSpacing),
+            ] else if (icon != null) ...[
+              Icon(icon, size: theme.iconSize, color: color),
               SizedBox(width: theme.iconLabelSpacing),
             ] else if (segment.iconWidget != null) ...[
               IconTheme.merge(
@@ -605,6 +709,24 @@ class _SegmentTile extends StatelessWidget {
             ),
           ],
         );
+
+    if (segment.subtitle != null) {
+      content = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          content,
+          Text(
+            segment.subtitle!,
+            style: style.copyWith(
+              fontSize: (style.fontSize ?? 14) * 0.8,
+              fontWeight: FontWeight.normal,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      );
+    }
 
     if (segment.badge != null) {
       content = Row(
@@ -658,7 +780,9 @@ class _SegmentTile extends StatelessWidget {
             : SystemMouseCursors.basic,
         onShowHoverHighlight: onHover,
         onShowFocusHighlight: onFocus,
-        shortcuts: _shortcuts,
+        shortcuts: axis == Axis.vertical
+            ? _verticalShortcuts
+            : _horizontalShortcuts,
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(
             onInvoke: (_) {
@@ -682,7 +806,8 @@ class _SegmentTile extends StatelessWidget {
         child: GestureDetector(
           key: SlidingSegmentedControl.segmentKey(index),
           behavior: HitTestBehavior.opaque,
-          onTap: enabled ? onTap : null,
+          onTap: enabled ? onTap : onDisabledTap,
+          onLongPress: enabled ? onLongPress : null,
           child: content,
         ),
       ),

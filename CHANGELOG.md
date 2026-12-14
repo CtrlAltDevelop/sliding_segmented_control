@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.5.0
+
+- **Vertical mode.** `axis: Axis.vertical` stacks the segments in a column.
+  The pill slides and drags vertically, Up/Down move the selection (not
+  mirrored under RTL), and `sizing` applies along the column.
+- **`Segment.flex`.** Under `SegmentSizing.equal`, segments share the width in
+  proportion to their `flex` instead of strictly equally.
+- **`Segment.selectedIcon`.** An icon shown in place of `icon` while the
+  segment is selected.
+- **`onDisabledSegmentTap`.** Called with the index of a disabled segment that
+  was tapped, to explain why it cannot be picked.
+- **`wrapNavigation`.** Arrow keys wrap from the last enabled segment to the
+  first, and back, instead of stopping at the ends.
+- **Performance.** Segment measurements are cached: sliding the pill no longer
+  re-measures and re-lays out every segment on each animation frame, only the
+  indicator is moved. Segments are measured again only when constraints,
+  content or configuration change.
+- **Loading state.** `Segment.loading` shows a loading indicator in place of
+  the segment's content while an action is pending.
+- **Subtitle.** `Segment.subtitle` adds a secondary line under the label.
+- **`onSegmentLongPress`.** Called with the index of a segment that was long
+  pressed.
+- **Underline style.** `SegmentIndicatorStyle.underline` is an alternative to
+  the pill, with `underlineThickness`.
+- **`MultiSegmentedControl`.** A multi-selection segmented control: each
+  segment toggles on its own, with selected/enabled semantics and keyboard
+  toggling.
+- **`MultiSegmentedControl` arrow keys.** Roving focus: one tab stop, arrow
+  keys move between enabled segments (RTL-aware), with `axis` and
+  `wrapNavigation`.
+- All additions are backward compatible; defaults keep the previous behaviour.
+
 ## 1.4.1
 
 - Licensed under BSD-3-Clause. Requires a newer Dart SDK and Flutter; dependencies upgraded. No change to the public API.

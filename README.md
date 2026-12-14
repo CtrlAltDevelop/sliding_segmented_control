@@ -1,5 +1,7 @@
 # sliding_segmented_control
 
+**[Try the live demo →](https://ctrlaltdevelop.github.io/sliding_segmented_control/)** — the example app, running in your browser.
+
 [![pub package](https://img.shields.io/pub/v/sliding_segmented_control.svg)](https://pub.dev/packages/sliding_segmented_control)
 [![pub points](https://img.shields.io/pub/points/sliding_segmented_control)](https://pub.dev/packages/sliding_segmented_control/score)
 [![CI](https://github.com/CtrlAltDevelop/sliding_segmented_control/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/sliding_segmented_control/actions/workflows/ci.yml)
@@ -52,7 +54,7 @@ Or add it to `pubspec.yaml` yourself — it is a runtime dependency:
 ```yaml
 dependencies:
   material_ui: ">=1.0.0 <2.0.0"
-  sliding_segmented_control: ">=1.2.0 <2.0.0"
+  sliding_segmented_control: ">=1.5.0 <2.0.0"
 ```
 
 then:
@@ -104,6 +106,9 @@ instead.
 | `onSegmentChanged` | — | Called with the newly selected index, however it was picked |
 | `enabled` | `true` | Whether the control accepts input at all |
 | `sizing` | `equal` | `equal`, `intrinsic` or `scrollable` — see [Sizing](#sizing) |
+| `axis` | `horizontal` | `Axis.vertical` stacks the segments in a column — see [Vertical](#vertical) |
+| `wrapNavigation` | `false` | Whether the arrow keys wrap past the first and last segment |
+| `onDisabledSegmentTap` | null | Called with the index of a disabled segment that was tapped |
 | `enableDrag` | `true` | Whether the pill can be dragged between segments |
 | `enableFeedback` | `true` | Whether a selection change fires haptic feedback |
 | `autofocus` | `false` | Whether the selected segment takes focus on first build |
@@ -125,6 +130,8 @@ segment is dimmed and ignores input. It also takes a `semanticLabel` and a
 
 | Field | What it does |
 | --- | --- |
+| `selectedIcon` | An icon shown instead of `icon` while the segment is selected |
+| `flex` | Share of the width under `equal` sizing, relative to the other segments (default `1`) |
 | `iconWidget` | A widget in place of `icon` — an avatar, an SVG, a flag. Takes the segment's colour through `IconTheme` |
 | `badge` | A widget after the label — a count, a dot, a status chip |
 | `child` | Replaces the icon and label outright. `label` stays on as the screen-reader text |
@@ -147,6 +154,26 @@ Segment(label: 'Inbox', icon: Icons.inbox_outlined, badge: const Text('12'))
 
 The pill takes the width of whichever segment it is under, so it grows and
 shrinks as it slides between segments of different widths.
+
+Under `equal` sizing, `Segment.flex` weights the shares: a segment with
+`flex: 2` is twice as wide as one with the default `1`.
+
+### Vertical
+
+`axis: Axis.vertical` lays the segments out in a column; the pill slides and
+drags up and down. Each segment is at least the theme's `height` tall, and the
+control shrink-wraps its widest segment unless you constrain its width.
+`equal` makes every segment as tall as the tallest, `intrinsic` gives each its
+own height, and `scrollable` scrolls vertically inside a bounded height.
+
+```dart
+SlidingSegmentedControl(
+  axis: Axis.vertical,
+  segments: const [Segment(label: 'Day'), Segment(label: 'Week')],
+  selectedIndex: _index,
+  onSegmentChanged: (i) => setState(() => _index = i),
+)
+```
 
 ### Dragging
 
@@ -310,7 +337,8 @@ the selected segment and the arrow keys move from there.
 
 | Key | What it does |
 | --- | --- |
-| <kbd>←</kbd> / <kbd>→</kbd> | Moves the selection one segment, stepping over disabled ones and stopping at the ends. Mirrored under RTL |
+| <kbd>←</kbd> / <kbd>→</kbd> | Moves the selection one segment, stepping over disabled ones and stopping at the ends (or wrapping, with `wrapNavigation`). Mirrored under RTL |
+| <kbd>↑</kbd> / <kbd>↓</kbd> | The same, for a vertical control |
 | <kbd>Home</kbd> / <kbd>End</kbd> | Moves to the first or last enabled segment |
 | <kbd>Space</kbd> / <kbd>Enter</kbd> | Selects the focused segment |
 
@@ -324,6 +352,25 @@ theme where that matters.
 
 Animations honour the platform's reduced-motion setting
 (`MediaQuery.disableAnimations`): the pill jumps and bodies swap instantly.
+
+### `MultiSegmentedControl`
+
+Any number of segments can be on at once. The host owns the selection:
+
+```dart
+MultiSegmentedControl(
+  segments: const [Segment(label: 'Bold'), Segment(label: 'Italic')],
+  selected: styles,
+  onChanged: (next) => setState(() => styles = next),
+)
+```
+
+The control is one tab stop (Tab lands on the last focused segment). The arrow
+keys move focus between enabled segments (<kbd>←</kbd>/<kbd>→</kbd>, mirrored
+under RTL; <kbd>↑</kbd>/<kbd>↓</kbd> with `axis: Axis.vertical`), wrapping at
+the ends with `wrapNavigation: true`. <kbd>Space</kbd> / <kbd>Enter</kbd>
+toggles the focused segment. Segments are buttons with selected and enabled state; disabled segments
+(or `enabled: false`) ignore taps and keys.
 
 ## Testing against it
 
@@ -348,7 +395,6 @@ await tester.drag(
 
 ## Example
 
-**[Try the live demo](https://ctrlaltdevelop.github.io/sliding_segmented_control/)**
 in your browser. A runnable demo of every style, including the RTL toggle, is in
 [`example/`](example/lib/main.dart):
 
