@@ -25,6 +25,7 @@ class Segment {
     this.iconWidget,
     this.child,
     this.badge,
+    this.subtitle,
     this.enabled = true,
     this.loading = false,
     this.flex = 1,
@@ -63,6 +64,10 @@ class Segment {
   /// A widget shown after the label — a count, a dot, a status chip.
   final Widget? badge;
 
+  /// A smaller second line under the label. Give the control a taller
+  /// `height` to fit it.
+  final String? subtitle;
+
   /// Whether the segment can be selected. Disabled segments are dimmed and
   /// ignore taps.
   final bool enabled;
@@ -92,6 +97,7 @@ class Segment {
     Widget? iconWidget,
     Widget? child,
     Widget? badge,
+    String? subtitle,
     bool? enabled,
     bool? loading,
     double? flex,
@@ -104,6 +110,7 @@ class Segment {
     iconWidget: iconWidget ?? this.iconWidget,
     child: child ?? this.child,
     badge: badge ?? this.badge,
+    subtitle: subtitle ?? this.subtitle,
     enabled: enabled ?? this.enabled,
     loading: loading ?? this.loading,
     flex: flex ?? this.flex,
@@ -122,6 +129,7 @@ class Segment {
           other.iconWidget == iconWidget &&
           other.child == child &&
           other.badge == badge &&
+          other.subtitle == subtitle &&
           other.enabled == enabled &&
           other.loading == loading &&
           other.semanticLabel == semanticLabel &&
@@ -136,6 +144,7 @@ class Segment {
     iconWidget,
     child,
     badge,
+    subtitle,
     enabled,
     loading,
     semanticLabel,
@@ -160,6 +169,7 @@ class SegmentPage {
     IconData? selectedIcon,
     Widget? iconWidget,
     Widget? badge,
+    String? subtitle,
     bool enabled = true,
     bool loading = false,
     double flex = 1,
@@ -172,6 +182,7 @@ class SegmentPage {
          flex: flex,
          iconWidget: iconWidget,
          badge: badge,
+         subtitle: subtitle,
          enabled: enabled,
          loading: loading,
          semanticLabel: semanticLabel,

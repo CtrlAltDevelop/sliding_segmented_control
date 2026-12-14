@@ -677,6 +677,24 @@ class _SegmentTile extends StatelessWidget {
           ],
         );
 
+    if (segment.subtitle != null) {
+      content = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          content,
+          Text(
+            segment.subtitle!,
+            style: style.copyWith(
+              fontSize: (style.fontSize ?? 14) * 0.8,
+              fontWeight: FontWeight.normal,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      );
+    }
+
     if (segment.badge != null) {
       content = Row(
         mainAxisSize: MainAxisSize.min,

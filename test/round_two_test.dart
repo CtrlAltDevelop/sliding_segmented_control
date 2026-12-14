@@ -15,11 +15,13 @@ void main() {
     required List<Segment> segments,
     int selected = 0,
     ValueChanged<int>? onChanged,
+    double? height,
   }) => host(
     SlidingSegmentedControl(
       segments: segments,
       selectedIndex: selected,
       onSegmentChanged: onChanged ?? (_) {},
+      height: height,
     ),
   );
 
@@ -40,6 +42,27 @@ void main() {
       await tester.tap(seg(1));
       await tester.pump();
       expect(taps, isEmpty);
+    });
+  });
+
+  group('Segment.subtitle', () {
+    testWidgets('renders a second line under the label', (tester) async {
+      await tester.pumpWidget(
+        control(
+          segments: const [
+            Segment(label: 'Daily', subtitle: '24h'),
+            Segment(label: 'Weekly'),
+          ],
+          height: 56,
+        ),
+      );
+
+      expect(find.text('24h'), findsOneWidget);
+      expect(find.text('Daily'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('24h')).dy,
+        greaterThan(tester.getTopLeft(find.text('Daily')).dy),
+      );
     });
   });
 }
