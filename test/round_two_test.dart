@@ -17,6 +17,7 @@ void main() {
     ValueChanged<int>? onChanged,
     double? height,
     ValueChanged<int>? onLongPress,
+    SegmentIndicatorStyle style = SegmentIndicatorStyle.pill,
   }) => host(
     SlidingSegmentedControl(
       segments: segments,
@@ -24,6 +25,8 @@ void main() {
       onSegmentChanged: onChanged ?? (_) {},
       height: height,
       onSegmentLongPress: onLongPress,
+      indicatorStyle: style,
+      underlineThickness: 3,
     ),
   );
 
@@ -76,7 +79,10 @@ void main() {
       final changed = <int>[];
       await tester.pumpWidget(
         control(
-          segments: const [Segment(label: 'A'), Segment(label: 'B')],
+          segments: const [
+            Segment(label: 'A'),
+            Segment(label: 'B'),
+          ],
           onChanged: changed.add,
           onLongPress: pressed.add,
         ),
@@ -105,6 +111,43 @@ void main() {
       await tester.pump();
 
       expect(pressed, isEmpty);
+    });
+  });
+
+  group('SegmentIndicatorStyle.underline', () {
+    final pill = find.byKey(SlidingSegmentedControl.indicatorKey);
+    final line = find.byKey(SlidingSegmentedControl.underlineKey);
+
+    testWidgets('draws a thin line along the bottom of the segment', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        control(
+          segments: const [
+            Segment(label: 'A'),
+            Segment(label: 'B'),
+          ],
+          style: SegmentIndicatorStyle.underline,
+        ),
+      );
+
+      expect(line, findsOneWidget);
+      expect(tester.getSize(line).height, 3);
+      expect(tester.getBottomLeft(line).dy, tester.getBottomLeft(pill).dy);
+      expect(tester.getSize(line).width, tester.getSize(pill).width);
+    });
+
+    testWidgets('the pill style has no underline', (tester) async {
+      await tester.pumpWidget(
+        control(
+          segments: const [
+            Segment(label: 'A'),
+            Segment(label: 'B'),
+          ],
+        ),
+      );
+
+      expect(line, findsNothing);
     });
   });
 }

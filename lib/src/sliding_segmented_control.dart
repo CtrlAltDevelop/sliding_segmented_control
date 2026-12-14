@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'segment.dart';
+import 'segment_indicator_style.dart';
 import 'segment_sizing.dart';
 import 'segmented_control_theme.dart';
 import 'segmented_track.dart';
@@ -43,6 +44,8 @@ class SlidingSegmentedControl extends StatefulWidget {
     this.wrapNavigation = false,
     this.onDisabledSegmentTap,
     this.onSegmentLongPress,
+    this.indicatorStyle = SegmentIndicatorStyle.pill,
+    this.underlineThickness = 2,
     this.enableDrag = true,
     this.enableFeedback = true,
     this.autofocus = false,
@@ -107,6 +110,13 @@ class SlidingSegmentedControl extends StatefulWidget {
   /// Called with the index of an enabled segment that was long-pressed — to
   /// open a context menu, say. A long press does not change the selection.
   final ValueChanged<int>? onSegmentLongPress;
+
+  /// Whether the selection is a filled pill or an underline.
+  final SegmentIndicatorStyle indicatorStyle;
+
+  /// Thickness of the line when [indicatorStyle] is
+  /// [SegmentIndicatorStyle.underline].
+  final double underlineThickness;
 
   /// Whether the pill can be dragged between segments.
   ///
@@ -181,6 +191,9 @@ class SlidingSegmentedControl extends StatefulWidget {
 
   /// Key on the sliding indicator, so host tests can find and measure it.
   static const Key indicatorKey = Key('sliding_segmented_control.indicator');
+
+  /// Key on the underline drawn by [SegmentIndicatorStyle.underline].
+  static const Key underlineKey = Key('sliding_segmented_control.underline');
 
   /// Key on the segment at [index], so host tests can find and measure it.
   static Key segmentKey(int index) =>
@@ -458,13 +471,23 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
     final indicator = RepaintBoundary(
       child: SizedBox(
         key: SlidingSegmentedControl.indicatorKey,
-        child: DecoratedBox(
-          decoration: ShapeDecoration(
-            color: theme.indicatorColor,
-            shape: theme.resolvedIndicatorShape,
-            shadows: theme.indicatorShadows,
-          ),
-        ),
+        child: widget.indicatorStyle == SegmentIndicatorStyle.underline
+            ? Align(
+                alignment: AlignmentDirectional.bottomStart,
+                child: SizedBox(
+                  key: SlidingSegmentedControl.underlineKey,
+                  width: double.infinity,
+                  height: widget.underlineThickness,
+                  child: ColoredBox(color: theme.indicatorColor),
+                ),
+              )
+            : DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: theme.indicatorColor,
+                  shape: theme.resolvedIndicatorShape,
+                  shadows: theme.indicatorShadows,
+                ),
+              ),
       ),
     );
 
