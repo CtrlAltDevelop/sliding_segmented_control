@@ -277,7 +277,9 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
   }
 
   bool _selectable(int index) =>
-      widget.enabled && widget.segments[index].enabled;
+      widget.enabled &&
+      widget.segments[index].enabled &&
+      !widget.segments[index].loading;
 
   /// Reports [index] as the new selection, and moves the indicator there.
   ///
@@ -646,7 +648,14 @@ class _SegmentTile extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (icon != null) ...[
+            if (segment.loading) ...[
+              SizedBox(
+                width: theme.iconSize,
+                height: theme.iconSize,
+                child: CircularProgressIndicator(strokeWidth: 2, color: color),
+              ),
+              SizedBox(width: theme.iconLabelSpacing),
+            ] else if (icon != null) ...[
               Icon(icon, size: theme.iconSize, color: color),
               SizedBox(width: theme.iconLabelSpacing),
             ] else if (segment.iconWidget != null) ...[

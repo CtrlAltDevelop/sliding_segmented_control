@@ -26,6 +26,7 @@ class Segment {
     this.child,
     this.badge,
     this.enabled = true,
+    this.loading = false,
     this.flex = 1,
     this.semanticLabel,
     this.tooltip,
@@ -66,6 +67,10 @@ class Segment {
   /// ignore taps.
   final bool enabled;
 
+  /// Whether the segment is busy. A small spinner replaces its icon and the
+  /// segment cannot be picked until it is false again.
+  final bool loading;
+
   /// The share of the width this segment takes under
   /// [SegmentSizing.equal], relative to the other segments' [flex]. With the
   /// default of `1` everywhere the shares are equal; a segment of `2` is twice
@@ -88,6 +93,7 @@ class Segment {
     Widget? child,
     Widget? badge,
     bool? enabled,
+    bool? loading,
     double? flex,
     String? semanticLabel,
     String? tooltip,
@@ -99,6 +105,7 @@ class Segment {
     child: child ?? this.child,
     badge: badge ?? this.badge,
     enabled: enabled ?? this.enabled,
+    loading: loading ?? this.loading,
     flex: flex ?? this.flex,
     semanticLabel: semanticLabel ?? this.semanticLabel,
     tooltip: tooltip ?? this.tooltip,
@@ -116,6 +123,7 @@ class Segment {
           other.child == child &&
           other.badge == badge &&
           other.enabled == enabled &&
+          other.loading == loading &&
           other.semanticLabel == semanticLabel &&
           other.tooltip == tooltip;
 
@@ -129,6 +137,7 @@ class Segment {
     child,
     badge,
     enabled,
+    loading,
     semanticLabel,
     tooltip,
   );
@@ -152,6 +161,7 @@ class SegmentPage {
     Widget? iconWidget,
     Widget? badge,
     bool enabled = true,
+    bool loading = false,
     double flex = 1,
     String? semanticLabel,
     String? tooltip,
@@ -163,6 +173,7 @@ class SegmentPage {
          iconWidget: iconWidget,
          badge: badge,
          enabled: enabled,
+         loading: loading,
          semanticLabel: semanticLabel,
          tooltip: tooltip,
        );
