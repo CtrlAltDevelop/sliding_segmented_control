@@ -54,7 +54,7 @@ Or add it to `pubspec.yaml` yourself — it is a runtime dependency:
 ```yaml
 dependencies:
   material_ui: ">=1.0.0 <2.0.0"
-  sliding_segmented_control: ">=1.5.0 <2.0.0"
+  sliding_segmented_control: ">=1.6.0 <2.0.0"
 ```
 
 then:

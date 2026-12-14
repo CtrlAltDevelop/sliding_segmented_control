@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.0
 
 - **`MultiSegmentedControl`.** A multi-selection segmented control: each
   segment toggles on its own, with selected/enabled semantics and keyboard
