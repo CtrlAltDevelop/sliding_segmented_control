@@ -1,5 +1,7 @@
 # sliding_segmented_control
 
+**[Try the live demo →](https://ctrlaltdevelop.github.io/sliding_segmented_control/)** — the example app, running in your browser.
+
 [![pub package](https://img.shields.io/pub/v/sliding_segmented_control.svg)](https://pub.dev/packages/sliding_segmented_control)
 [![pub points](https://img.shields.io/pub/points/sliding_segmented_control)](https://pub.dev/packages/sliding_segmented_control/score)
 [![CI](https://github.com/CtrlAltDevelop/sliding_segmented_control/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/sliding_segmented_control/actions/workflows/ci.yml)
@@ -348,7 +350,6 @@ await tester.drag(
 
 ## Example
 
-**[Try the live demo](https://ctrlaltdevelop.github.io/sliding_segmented_control/)**
 in your browser. A runnable demo of every style, including the RTL toggle, is in
 [`example/`](example/lib/main.dart):
 
