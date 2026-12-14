@@ -54,7 +54,7 @@ Or add it to `pubspec.yaml` yourself — it is a runtime dependency:
 ```yaml
 dependencies:
   material_ui: ">=1.0.0 <2.0.0"
-  sliding_segmented_control: ">=1.2.0 <2.0.0"
+  sliding_segmented_control: ">=1.5.0 <2.0.0"
 ```
 
 then:
@@ -106,6 +106,9 @@ instead.
 | `onSegmentChanged` | — | Called with the newly selected index, however it was picked |
 | `enabled` | `true` | Whether the control accepts input at all |
 | `sizing` | `equal` | `equal`, `intrinsic` or `scrollable` — see [Sizing](#sizing) |
+| `axis` | `horizontal` | `Axis.vertical` stacks the segments in a column — see [Vertical](#vertical) |
+| `wrapNavigation` | `false` | Whether the arrow keys wrap past the first and last segment |
+| `onDisabledSegmentTap` | null | Called with the index of a disabled segment that was tapped |
 | `enableDrag` | `true` | Whether the pill can be dragged between segments |
 | `enableFeedback` | `true` | Whether a selection change fires haptic feedback |
 | `autofocus` | `false` | Whether the selected segment takes focus on first build |
@@ -127,6 +130,8 @@ segment is dimmed and ignores input. It also takes a `semanticLabel` and a
 
 | Field | What it does |
 | --- | --- |
+| `selectedIcon` | An icon shown instead of `icon` while the segment is selected |
+| `flex` | Share of the width under `equal` sizing, relative to the other segments (default `1`) |
 | `iconWidget` | A widget in place of `icon` — an avatar, an SVG, a flag. Takes the segment's colour through `IconTheme` |
 | `badge` | A widget after the label — a count, a dot, a status chip |
 | `child` | Replaces the icon and label outright. `label` stays on as the screen-reader text |
@@ -149,6 +154,26 @@ Segment(label: 'Inbox', icon: Icons.inbox_outlined, badge: const Text('12'))
 
 The pill takes the width of whichever segment it is under, so it grows and
 shrinks as it slides between segments of different widths.
+
+Under `equal` sizing, `Segment.flex` weights the shares: a segment with
+`flex: 2` is twice as wide as one with the default `1`.
+
+### Vertical
+
+`axis: Axis.vertical` lays the segments out in a column; the pill slides and
+drags up and down. Each segment is at least the theme's `height` tall, and the
+control shrink-wraps its widest segment unless you constrain its width.
+`equal` makes every segment as tall as the tallest, `intrinsic` gives each its
+own height, and `scrollable` scrolls vertically inside a bounded height.
+
+```dart
+SlidingSegmentedControl(
+  axis: Axis.vertical,
+  segments: const [Segment(label: 'Day'), Segment(label: 'Week')],
+  selectedIndex: _index,
+  onSegmentChanged: (i) => setState(() => _index = i),
+)
+```
 
 ### Dragging
 
@@ -312,7 +337,8 @@ the selected segment and the arrow keys move from there.
 
 | Key | What it does |
 | --- | --- |
-| <kbd>←</kbd> / <kbd>→</kbd> | Moves the selection one segment, stepping over disabled ones and stopping at the ends. Mirrored under RTL |
+| <kbd>←</kbd> / <kbd>→</kbd> | Moves the selection one segment, stepping over disabled ones and stopping at the ends (or wrapping, with `wrapNavigation`). Mirrored under RTL |
+| <kbd>↑</kbd> / <kbd>↓</kbd> | The same, for a vertical control |
 | <kbd>Home</kbd> / <kbd>End</kbd> | Moves to the first or last enabled segment |
 | <kbd>Space</kbd> / <kbd>Enter</kbd> | Selects the focused segment |
 
