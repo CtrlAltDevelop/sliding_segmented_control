@@ -1,6 +1,6 @@
 # sliding_segmented_control
 
-**[Try the live demo →](https://ctrlaltdevelop.github.io/sliding_segmented_control/)** — the example app, running in your browser.
+**[Try the live demo →](https://ctrlaltdev.me/sliding_segmented_control/)** — the example app, running in your browser.
 
 [![pub package](https://img.shields.io/pub/v/sliding_segmented_control.svg)](https://pub.dev/packages/sliding_segmented_control)
 [![pub points](https://img.shields.io/pub/points/sliding_segmented_control)](https://pub.dev/packages/sliding_segmented_control/score)
@@ -9,7 +9,7 @@
 [![Dart](https://img.shields.io/badge/Dart-%5E3.12-0175C2?logo=dart&logoColor=white)](https://dart.dev)
 [![Flutter](https://img.shields.io/badge/Flutter-%E2%89%A53.44-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/sliding_segmented_control)](https://github.com/CtrlAltDevelop/sliding_segmented_control/commits)
-[![live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://ctrlaltdevelop.github.io/sliding_segmented_control/)
+[![live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://ctrlaltdev.me/sliding_segmented_control/)
 
 A segmented control whose selection is marked by a **pill that slides** between
 segments, rather than by a highlighted button — plus `SegmentedBody`, which
