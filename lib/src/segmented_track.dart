@@ -31,7 +31,14 @@ class SegmentedTrack extends MultiChildRenderObjectWidget {
     this.axis = Axis.horizontal,
     this.flexes,
     this.minSegmentExtent = 0,
-  }) : super(children: [indicator, ...segments]);
+  }) : super(
+         // Each segment is its own layer, so a moving indicator does not
+         // repaint them.
+         children: [
+           indicator,
+           for (final segment in segments) RepaintBoundary(child: segment),
+         ],
+       );
 
   /// Where the indicator sits, as a continuous index into the segments: `1.0`
   /// is centred on the second segment, `1.5` halfway to the third.
@@ -115,6 +122,22 @@ class RenderSegmentedTrack extends RenderBox
     if (_position == value) return;
     _position = value;
     // The indicator moves; the segments stay as they are.
+    _moveIndicator();
+  }
+
+  /// Repaints alone when the indicator only has to move, and relays it out
+  /// when it also has to change size.
+  void _moveIndicator() {
+    final indicator = firstChild;
+    if (!_segmentsDirty && indicator != null && indicator.hasSize) {
+      final (start, extent) = _indicatorSpan();
+      final current = _vertical ? indicator.size.height : indicator.size.width;
+      if (extent == current) {
+        _placeIndicator(indicator, start);
+        markNeedsPaint();
+        return;
+      }
+    }
     super.markNeedsLayout();
   }
 
@@ -473,19 +496,30 @@ class RenderSegmentedTrack extends RenderBox
     final indicator = firstChild;
     if (indicator == null) return;
 
-    final clamped = position.clamp(0, segmentCount - 1).toDouble();
-    final low = clamped.floor();
-    final high = math.min(low + 1, segmentCount - 1);
-    final t = clamped - low;
-
-    final extent = _lerp(_extents[low], _extents[high], t);
-    final start = _lerp(_starts[low], _starts[high], t);
+    final (start, extent) = _indicatorSpan();
 
     indicator.layout(
       _vertical
           ? BoxConstraints.tightFor(width: size.width, height: extent)
           : BoxConstraints.tightFor(width: extent, height: size.height),
+      parentUsesSize: true,
     );
+    _placeIndicator(indicator, start);
+  }
+
+  /// The indicator's start edge and main-axis extent at [position].
+  (double, double) _indicatorSpan() {
+    final clamped = position.clamp(0, segmentCount - 1).toDouble();
+    final low = clamped.floor();
+    final high = math.min(low + 1, segmentCount - 1);
+    final t = clamped - low;
+    return (
+      _lerp(_starts[low], _starts[high], t),
+      _lerp(_extents[low], _extents[high], t),
+    );
+  }
+
+  void _placeIndicator(RenderBox indicator, double start) {
     (indicator.parentData! as SegmentedTrackParentData).offset = _vertical
         ? Offset(0, start)
         : Offset(start, 0);
