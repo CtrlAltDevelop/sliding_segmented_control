@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.6.0
+
+- **`SegmentedFormField`.** The control as a `Form` field.
+- **`onSegmentReselected`.** Called when the selected segment is picked again.
+- **Separators.** `separatorColor` draws hairlines that fade beside the
+  indicator.
+- **`indicatorGradient`** and **`spring`** options for the indicator.
+- **Stacked content.** `contentLayout: SegmentContentLayout.stacked` puts the
+  icon above the label.
+- **Per-segment colours.** `Segment.selectedColor` and
+  `Segment.indicatorColor`.
+- **`SegmentedBody.maintainState`** keeps visited pages' state.
+- **`MultiSegmentedControl.minSelected` / `maxSelected`.**
+- **`fadeEdges`** for scrollable controls.
+- **Performance.** A sliding indicator no longer repaints the segments, and
+  moving between equally sized ones no longer relays it out.
+- **Fixed.** Hover and focus no longer recreate stateful segment content.
+- **Fixed.** `MultiSegmentedControl` shows hover and focus highlights.
+- **Fixed, behaviour change.** `MultiSegmentedControl` now draws
+  `Segment.child`, `badge`, `subtitle`, `iconWidget` and `loading`, which it
+  ignored before.
+- **Fixed.** A vertical `MultiSegmentedControl` lays out under an unbounded
+  height, each segment at least the theme's `height`.
+- **Fixed.** Swiping a `SegmentedBody` no longer selects a loading segment.
+
 ## 1.5.0
 
 - **Vertical mode.** `axis: Axis.vertical` stacks the segments in a column.
