@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'segment.dart';
+import 'segment_content.dart';
 import 'segmented_control_theme.dart';
 
 /// A segmented control where any number of segments can be on at once.
@@ -72,6 +73,9 @@ class _MultiSegmentedControlState extends State<MultiSegmentedControl> {
 
   /// The segment that holds the control's single tab stop.
   int _roving = 0;
+
+  int? _hovered;
+  int? _focused;
 
   static const _horizontalShortcuts = <ShortcutActivator, Intent>{
     SingleActivator(LogicalKeyboardKey.arrowLeft): _MoveFocusIntent(-1),
@@ -163,11 +167,22 @@ class _MultiSegmentedControlState extends State<MultiSegmentedControl> {
         color: theme.trackColor,
         shape: theme.resolvedTrackShape,
       ),
+      // Vertical segments are loose flex children: they still share a
+      // bounded height equally, and shrink-wrap under an unbounded one.
       child: Flex(
         direction: widget.axis,
+        mainAxisSize: vertical ? MainAxisSize.min : MainAxisSize.max,
         children: [
           for (var i = 0; i < widget.segments.length; i++)
-            Expanded(child: _tile(i, theme, textTheme)),
+            Flexible(
+              fit: vertical ? FlexFit.loose : FlexFit.tight,
+              child: vertical
+                  ? ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: theme.height),
+                      child: _tile(i, theme, textTheme),
+                    )
+                  : _tile(i, theme, textTheme),
+            ),
         ],
       ),
     );
@@ -196,6 +211,12 @@ class _MultiSegmentedControlState extends State<MultiSegmentedControl> {
         enabled: active,
         focusNode: _nodes[i],
         descendantsAreFocusable: false,
+        onShowHoverHighlight: (on) {
+          if (mounted) setState(() => _hovered = on ? i : null);
+        },
+        onShowFocusHighlight: (on) {
+          if (mounted) setState(() => _focused = on ? i : null);
+        },
         onFocusChange: (focused) {
           if (focused && _roving != i) setState(() => _roving = i);
         },
@@ -227,31 +248,26 @@ class _MultiSegmentedControlState extends State<MultiSegmentedControl> {
               color: on ? theme.indicatorColor : null,
               shape: theme.resolvedIndicatorShape,
             ),
-            child: Padding(
-              padding: theme.segmentPadding,
-              child: Center(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (segment.icon != null) ...[
-                      Icon(
-                        on
-                            ? segment.selectedIcon ?? segment.icon
-                            : segment.icon,
-                        size: theme.iconSize,
-                        color: color,
-                      ),
-                      SizedBox(width: theme.iconLabelSpacing),
-                    ],
-                    Flexible(
-                      child: Text(
-                        segment.label,
-                        style: style,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
+            child: DecoratedBox(
+              decoration: ShapeDecoration(
+                color: theme.overlayFor(
+                  hovered: active && _hovered == i,
+                  focused: _focused == i,
+                ),
+                shape: _focused == i && theme.focusOutlineWidth > 0
+                    ? theme.resolvedFocusOutlineShape
+                    : theme.resolvedIndicatorShape,
+              ),
+              child: Padding(
+                padding: theme.segmentPadding,
+                child: Center(
+                  child: SegmentContent(
+                    segment: segment,
+                    theme: theme,
+                    style: style,
+                    color: color,
+                    selected: on,
+                  ),
                 ),
               ),
             ),

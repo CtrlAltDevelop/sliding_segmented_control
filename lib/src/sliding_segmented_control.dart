@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'segment.dart';
+import 'segment_content.dart';
 import 'segment_indicator_style.dart';
 import 'segment_sizing.dart';
 import 'segmented_control_theme.dart';
@@ -675,69 +676,13 @@ class _SegmentTile extends StatelessWidget {
       enabled: enabled,
     );
 
-    final icon = selected ? segment.selectedIcon ?? segment.icon : segment.icon;
-    Widget content =
-        segment.child ??
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (segment.loading) ...[
-              SizedBox(
-                width: theme.iconSize,
-                height: theme.iconSize,
-                child: CircularProgressIndicator(strokeWidth: 2, color: color),
-              ),
-              SizedBox(width: theme.iconLabelSpacing),
-            ] else if (icon != null) ...[
-              Icon(icon, size: theme.iconSize, color: color),
-              SizedBox(width: theme.iconLabelSpacing),
-            ] else if (segment.iconWidget != null) ...[
-              IconTheme.merge(
-                data: IconThemeData(color: color, size: theme.iconSize),
-                child: segment.iconWidget!,
-              ),
-              SizedBox(width: theme.iconLabelSpacing),
-            ],
-            Flexible(
-              child: Text(
-                segment.label,
-                style: style,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ],
-        );
-
-    if (segment.subtitle != null) {
-      content = Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          content,
-          Text(
-            segment.subtitle!,
-            style: style.copyWith(
-              fontSize: (style.fontSize ?? 14) * 0.8,
-              fontWeight: FontWeight.normal,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
-      );
-    }
-
-    if (segment.badge != null) {
-      content = Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(child: content),
-          SizedBox(width: theme.iconLabelSpacing),
-          segment.badge!,
-        ],
-      );
-    }
+    Widget content = SegmentContent(
+      segment: segment,
+      theme: theme,
+      style: style,
+      color: color,
+      selected: selected,
+    );
 
     content = Padding(
       padding: theme.segmentPadding,
@@ -747,17 +692,17 @@ class _SegmentTile extends StatelessWidget {
     // The overlay and the focus ring sit over the indicator but under the
     // label, so a focused segment reads without washing its own text out.
     final overlay = theme.overlayFor(hovered: hovered, focused: focused);
-    if (overlay != null || focused) {
-      content = DecoratedBox(
-        decoration: ShapeDecoration(
-          color: overlay,
-          shape: focused && theme.focusOutlineWidth > 0
-              ? theme.resolvedFocusOutlineShape
-              : theme.resolvedIndicatorShape,
-        ),
-        child: content,
-      );
-    }
+    // Always in the tree: adding it only when highlighted would recreate the
+    // content's state on every hover.
+    content = DecoratedBox(
+      decoration: ShapeDecoration(
+        color: overlay,
+        shape: focused && theme.focusOutlineWidth > 0
+            ? theme.resolvedFocusOutlineShape
+            : theme.resolvedIndicatorShape,
+      ),
+      child: content,
+    );
 
     if (segment.tooltip != null) {
       content = Tooltip(message: segment.tooltip!, child: content);

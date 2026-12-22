@@ -94,7 +94,7 @@ class SegmentedBody extends StatefulWidget {
   /// horizontally-scrolling body; turn it on for bodies that don't scroll
   /// sideways.
   ///
-  /// A swipe that would land on a disabled segment is ignored.
+  /// A swipe that would land on a disabled or loading segment is ignored.
   final bool enableSwipe;
 
   /// Whether a selection change fires haptic feedback.
@@ -203,7 +203,8 @@ class _SegmentedBodyState extends State<SegmentedBody> {
   void _swipeBy(int offset) {
     final index = _effectiveIndex + offset;
     if (index < 0 || index >= widget.pages.length) return;
-    if (!widget.pages[index].segment.enabled) return;
+    final segment = widget.pages[index].segment;
+    if (!segment.enabled || segment.loading) return;
     if (widget.enableFeedback) HapticFeedback.selectionClick();
     _onSegmentChanged(index);
   }
