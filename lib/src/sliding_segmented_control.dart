@@ -1,7 +1,9 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'edge_fade.dart';
 import 'segment.dart';
 import 'segment_content.dart';
 import 'segment_indicator_style.dart';
@@ -67,6 +69,12 @@ class SlidingSegmentedControl extends StatefulWidget {
     this.selectedLabelColor,
     this.unselectedLabelColor,
     this.semanticLabel,
+    this.onSegmentReselected,
+    this.separatorColor,
+    this.indicatorGradient,
+    this.spring,
+    this.contentLayout = SegmentContentLayout.row,
+    this.fadeEdges = false,
   }) : assert(segments.length > 0, 'segments must not be empty'),
        assert(
          selectedIndex >= 0 && selectedIndex < segments.length,
@@ -190,6 +198,28 @@ class SlidingSegmentedControl extends StatefulWidget {
   /// Screen-reader label for the control as a whole.
   final String? semanticLabel;
 
+  /// Called with the index of the already-selected segment when it is picked
+  /// again by a tap or Space / Enter — to scroll a list back to the top, say.
+  final ValueChanged<int>? onSegmentReselected;
+
+  /// Overrides [SegmentedControlTheme.separatorColor]: hairlines between the
+  /// segments that fade out beside the indicator.
+  final Color? separatorColor;
+
+  /// Overrides [SegmentedControlTheme.indicatorGradient].
+  final Gradient? indicatorGradient;
+
+  /// Moves the indicator with a spring instead of [duration] and [curve].
+  /// Reduced motion still moves it at once.
+  final SpringDescription? spring;
+
+  /// Whether each segment's icon sits before its label or above it.
+  final SegmentContentLayout contentLayout;
+
+  /// Whether a [SegmentSizing.scrollable] control fades the edges that have
+  /// more segments past them.
+  final bool fadeEdges;
+
   /// Key on the sliding indicator, so host tests can find and measure it.
   static const Key indicatorKey = Key('sliding_segmented_control.indicator');
 
@@ -288,6 +318,19 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
       : widget.duration;
 
   void _animateTo(int index) {
+    final spring = widget.spring;
+    if (spring != null && _duration != Duration.zero) {
+      _position.animateWith(
+        SpringSimulation(
+          spring,
+          _position.value,
+          index.toDouble(),
+          _position.velocity,
+          snapToEnd: true,
+        ),
+      );
+      return;
+    }
     _position.animateTo(
       index.toDouble(),
       duration: _duration,
@@ -318,6 +361,14 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
         _animateTo(widget.selectedIndex);
       }
     });
+  }
+
+  /// A tap, or Space / Enter, on the segment at [index].
+  void _activate(int index) {
+    if (index == widget.selectedIndex && _selectable(index)) {
+      widget.onSegmentReselected?.call(index);
+    }
+    _select(index);
   }
 
   // --- Dragging ------------------------------------------------------------
@@ -454,7 +505,50 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
         indicatorColor: widget.indicatorColor,
         selectedLabelColor: widget.selectedLabelColor,
         unselectedLabelColor: widget.unselectedLabelColor,
+        separatorColor: widget.separatorColor,
+        indicatorGradient: widget.indicatorGradient,
       );
+
+  /// The indicator colour at a continuous [position], blended between the two
+  /// segments it sits between.
+  Color _colorAt(SegmentedControlTheme theme, double position) {
+    final last = widget.segments.length - 1;
+    final clamped = position.clamp(0.0, last.toDouble());
+    final low = clamped.floor();
+    Color of(int i) =>
+        widget.segments[i].indicatorColor ?? theme.indicatorColor;
+    return Color.lerp(of(low), of(low < last ? low + 1 : low), clamped - low)!;
+  }
+
+  Widget _indicator(SegmentedControlTheme theme, Color color) {
+    final gradient = theme.indicatorGradient;
+    final fill = gradient == null ? color : null;
+    return RepaintBoundary(
+      child: SizedBox(
+        key: SlidingSegmentedControl.indicatorKey,
+        child: widget.indicatorStyle == SegmentIndicatorStyle.underline
+            ? Align(
+                alignment: AlignmentDirectional.bottomStart,
+                child: SizedBox(
+                  key: SlidingSegmentedControl.underlineKey,
+                  width: double.infinity,
+                  height: widget.underlineThickness,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(color: fill, gradient: gradient),
+                  ),
+                ),
+              )
+            : DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: fill,
+                  gradient: gradient,
+                  shape: theme.resolvedIndicatorShape,
+                  shadows: theme.indicatorShadows,
+                ),
+              ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -469,28 +563,10 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
       });
     }
 
-    final indicator = RepaintBoundary(
-      child: SizedBox(
-        key: SlidingSegmentedControl.indicatorKey,
-        child: widget.indicatorStyle == SegmentIndicatorStyle.underline
-            ? Align(
-                alignment: AlignmentDirectional.bottomStart,
-                child: SizedBox(
-                  key: SlidingSegmentedControl.underlineKey,
-                  width: double.infinity,
-                  height: widget.underlineThickness,
-                  child: ColoredBox(color: theme.indicatorColor),
-                ),
-              )
-            : DecoratedBox(
-                decoration: ShapeDecoration(
-                  color: theme.indicatorColor,
-                  shape: theme.resolvedIndicatorShape,
-                  shadows: theme.indicatorShadows,
-                ),
-              ),
-      ),
-    );
+    // Per-segment colours make the indicator change as it slides; without
+    // any, one instance is reused for every frame.
+    final tinted = widget.segments.any((s) => s.indicatorColor != null);
+    final fixed = tinted ? null : _indicator(theme, theme.indicatorColor);
 
     // The control is one tab stop, like a radio group: Tab reaches the
     // selected segment, and the arrow keys move from there.
@@ -506,6 +582,7 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
           segment: widget.segments[i],
           theme: theme,
           textTheme: textTheme,
+          contentLayout: widget.contentLayout,
           focusNode: _nodes[i],
           selected: i == widget.selectedIndex,
           enabled: _selectable(i),
@@ -519,7 +596,7 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
             if (mounted) setState(() => _focused = on ? i : null);
           },
           axis: widget.axis,
-          onTap: () => _select(i),
+          onTap: () => _activate(i),
           onDisabledTap: widget.enabled && widget.onDisabledSegmentTap != null
               ? () => widget.onDisabledSegmentTap!(i)
               : null,
@@ -541,7 +618,8 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
         axis: widget.axis,
         flexes: [for (final segment in widget.segments) segment.flex],
         minSegmentExtent: theme.height,
-        indicator: indicator,
+        separatorColor: theme.separatorColor,
+        indicator: fixed ?? _indicator(theme, _colorAt(theme, _position.value)),
         segments: segments,
       ),
     );
@@ -553,6 +631,7 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
         physics: const ClampingScrollPhysics(),
         child: track,
       );
+      if (widget.fadeEdges) track = EdgeFade(child: track);
     }
 
     final vertical = widget.axis == Axis.vertical;
@@ -615,6 +694,7 @@ class _SegmentTile extends StatelessWidget {
     required this.segment,
     required this.theme,
     required this.textTheme,
+    required this.contentLayout,
     required this.focusNode,
     required this.selected,
     required this.enabled,
@@ -635,6 +715,7 @@ class _SegmentTile extends StatelessWidget {
   final Segment segment;
   final SegmentedControlTheme theme;
   final TextTheme textTheme;
+  final SegmentContentLayout contentLayout;
   final FocusNode focusNode;
   final bool selected;
   final bool enabled;
@@ -669,8 +750,9 @@ class _SegmentTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = theme.colorFor(selected: selected, enabled: enabled);
-    final style = theme.resolvedLabelStyle(
+    final palette = theme.copyWith(selectedLabelColor: segment.selectedColor);
+    final color = palette.colorFor(selected: selected, enabled: enabled);
+    final style = palette.resolvedLabelStyle(
       textTheme,
       selected: selected,
       enabled: enabled,
@@ -682,6 +764,7 @@ class _SegmentTile extends StatelessWidget {
       style: style,
       color: color,
       selected: selected,
+      layout: contentLayout,
     );
 
     content = Padding(

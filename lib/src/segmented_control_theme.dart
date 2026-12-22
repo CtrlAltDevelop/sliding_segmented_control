@@ -43,6 +43,8 @@ class SegmentedControlTheme extends ThemeExtension<SegmentedControlTheme> {
     this.iconSize = 14,
     this.iconLabelSpacing = 4,
     this.indicatorShadows = const <BoxShadow>[],
+    this.indicatorGradient,
+    this.separatorColor,
   });
 
   /// Background of the track behind the segments.
@@ -143,6 +145,13 @@ class SegmentedControlTheme extends ThemeExtension<SegmentedControlTheme> {
 
   /// Shadows cast by the indicator. Empty by default.
   final List<BoxShadow> indicatorShadows;
+
+  /// Gradient filling the indicator, over [indicatorColor] when set.
+  final Gradient? indicatorGradient;
+
+  /// Colour of the hairlines between segments, which fade out beside the
+  /// indicator. Null, the default, draws none.
+  final Color? separatorColor;
 
   /// The registered [SegmentedControlTheme], or one derived from the ambient
   /// [ColorScheme] when the host has not registered an extension.
@@ -272,6 +281,8 @@ class SegmentedControlTheme extends ThemeExtension<SegmentedControlTheme> {
     double? iconSize,
     double? iconLabelSpacing,
     List<BoxShadow>? indicatorShadows,
+    Gradient? indicatorGradient,
+    Color? separatorColor,
   }) => SegmentedControlTheme(
     trackColor: trackColor ?? this.trackColor,
     borderColor: borderColor ?? this.borderColor,
@@ -298,6 +309,8 @@ class SegmentedControlTheme extends ThemeExtension<SegmentedControlTheme> {
     iconSize: iconSize ?? this.iconSize,
     iconLabelSpacing: iconLabelSpacing ?? this.iconLabelSpacing,
     indicatorShadows: indicatorShadows ?? this.indicatorShadows,
+    indicatorGradient: indicatorGradient ?? this.indicatorGradient,
+    separatorColor: separatorColor ?? this.separatorColor,
   );
 
   @override
@@ -364,6 +377,12 @@ class SegmentedControlTheme extends ThemeExtension<SegmentedControlTheme> {
       indicatorShadows:
           BoxShadow.lerpList(indicatorShadows, other.indicatorShadows, t) ??
           indicatorShadows,
+      indicatorGradient: Gradient.lerp(
+        indicatorGradient,
+        other.indicatorGradient,
+        t,
+      ),
+      separatorColor: Color.lerp(separatorColor, other.separatorColor, t),
     );
   }
 

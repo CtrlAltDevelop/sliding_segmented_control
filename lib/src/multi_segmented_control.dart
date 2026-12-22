@@ -34,7 +34,14 @@ class MultiSegmentedControl extends StatefulWidget {
     this.height,
     this.axis = Axis.horizontal,
     this.wrapNavigation = false,
-  }) : assert(segments.length > 0, 'segments must not be empty');
+    this.minSelected = 0,
+    this.maxSelected,
+  }) : assert(segments.length > 0, 'segments must not be empty'),
+       assert(minSelected >= 0, 'minSelected must not be negative'),
+       assert(
+         maxSelected == null || maxSelected >= minSelected,
+         'maxSelected must not be less than minSelected',
+       );
 
   /// The segments, laid out in equal shares of the width.
   final List<Segment> segments;
@@ -58,6 +65,14 @@ class MultiSegmentedControl extends StatefulWidget {
   /// Whether the arrow keys wrap from the last enabled segment to the first,
   /// and back.
   final bool wrapNavigation;
+
+  /// The fewest segments that can be on: a toggle that would turn one off
+  /// below this is ignored.
+  final int minSelected;
+
+  /// The most segments that can be on: a toggle that would turn one on beyond
+  /// this is ignored. Null means no limit.
+  final int? maxSelected;
 
   @override
   State<MultiSegmentedControl> createState() => _MultiSegmentedControlState();
@@ -120,6 +135,12 @@ class _MultiSegmentedControlState extends State<MultiSegmentedControl> {
   }
 
   void _toggle(int index) {
+    final count = widget.selected.length;
+    final max = widget.maxSelected;
+    final blocked = widget.selected.contains(index)
+        ? count <= widget.minSelected
+        : max != null && count >= max;
+    if (blocked) return;
     final next = {...widget.selected};
     if (!next.add(index)) next.remove(index);
     widget.onChanged(next);
@@ -192,8 +213,9 @@ class _MultiSegmentedControlState extends State<MultiSegmentedControl> {
     final segment = widget.segments[i];
     final on = widget.selected.contains(i);
     final active = _active(i);
-    final color = theme.colorFor(selected: on, enabled: active);
-    final style = theme.resolvedLabelStyle(
+    final palette = theme.copyWith(selectedLabelColor: segment.selectedColor);
+    final color = palette.colorFor(selected: on, enabled: active);
+    final style = palette.resolvedLabelStyle(
       textTheme,
       selected: on,
       enabled: active,
@@ -245,7 +267,7 @@ class _MultiSegmentedControlState extends State<MultiSegmentedControl> {
           onTap: active ? () => _toggle(i) : null,
           child: DecoratedBox(
             decoration: ShapeDecoration(
-              color: on ? theme.indicatorColor : null,
+              color: on ? segment.indicatorColor ?? theme.indicatorColor : null,
               shape: theme.resolvedIndicatorShape,
             ),
             child: DecoratedBox(

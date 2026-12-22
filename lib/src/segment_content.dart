@@ -14,6 +14,7 @@ class SegmentContent extends StatelessWidget {
     required this.style,
     required this.color,
     required this.selected,
+    this.layout = SegmentContentLayout.row,
   });
 
   final Segment segment;
@@ -21,13 +22,19 @@ class SegmentContent extends StatelessWidget {
   final TextStyle style;
   final Color color;
   final bool selected;
+  final SegmentContentLayout layout;
 
   @override
   Widget build(BuildContext context) {
     final icon = selected ? segment.selectedIcon ?? segment.icon : segment.icon;
+    final stacked = layout == SegmentContentLayout.stacked;
+    final gap = stacked
+        ? SizedBox(height: theme.iconLabelSpacing)
+        : SizedBox(width: theme.iconLabelSpacing);
     Widget content =
         segment.child ??
-        Row(
+        Flex(
+          direction: stacked ? Axis.vertical : Axis.horizontal,
           mainAxisSize: MainAxisSize.min,
           children: [
             if (segment.loading) ...[
@@ -36,16 +43,16 @@ class SegmentContent extends StatelessWidget {
                 height: theme.iconSize,
                 child: CircularProgressIndicator(strokeWidth: 2, color: color),
               ),
-              SizedBox(width: theme.iconLabelSpacing),
+              gap,
             ] else if (icon != null) ...[
               Icon(icon, size: theme.iconSize, color: color),
-              SizedBox(width: theme.iconLabelSpacing),
+              gap,
             ] else if (segment.iconWidget != null) ...[
               IconTheme.merge(
                 data: IconThemeData(color: color, size: theme.iconSize),
                 child: segment.iconWidget!,
               ),
-              SizedBox(width: theme.iconLabelSpacing),
+              gap,
             ],
             Flexible(
               child: Text(
