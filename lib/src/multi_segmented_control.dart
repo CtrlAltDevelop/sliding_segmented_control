@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'segment.dart';
+import 'segment_content.dart';
 import 'segmented_control_theme.dart';
 
 /// A segmented control where any number of segments can be on at once.
@@ -33,7 +34,14 @@ class MultiSegmentedControl extends StatefulWidget {
     this.height,
     this.axis = Axis.horizontal,
     this.wrapNavigation = false,
-  }) : assert(segments.length > 0, 'segments must not be empty');
+    this.minSelected = 0,
+    this.maxSelected,
+  }) : assert(segments.length > 0, 'segments must not be empty'),
+       assert(minSelected >= 0, 'minSelected must not be negative'),
+       assert(
+         maxSelected == null || maxSelected >= minSelected,
+         'maxSelected must not be less than minSelected',
+       );
 
   /// The segments, laid out in equal shares of the width.
   final List<Segment> segments;
@@ -58,6 +66,14 @@ class MultiSegmentedControl extends StatefulWidget {
   /// and back.
   final bool wrapNavigation;
 
+  /// The fewest segments that can be on: a toggle that would turn one off
+  /// below this is ignored.
+  final int minSelected;
+
+  /// The most segments that can be on: a toggle that would turn one on beyond
+  /// this is ignored. Null means no limit.
+  final int? maxSelected;
+
   @override
   State<MultiSegmentedControl> createState() => _MultiSegmentedControlState();
 }
@@ -72,6 +88,9 @@ class _MultiSegmentedControlState extends State<MultiSegmentedControl> {
 
   /// The segment that holds the control's single tab stop.
   int _roving = 0;
+
+  int? _hovered;
+  int? _focused;
 
   static const _horizontalShortcuts = <ShortcutActivator, Intent>{
     SingleActivator(LogicalKeyboardKey.arrowLeft): _MoveFocusIntent(-1),
@@ -116,6 +135,12 @@ class _MultiSegmentedControlState extends State<MultiSegmentedControl> {
   }
 
   void _toggle(int index) {
+    final count = widget.selected.length;
+    final max = widget.maxSelected;
+    final blocked = widget.selected.contains(index)
+        ? count <= widget.minSelected
+        : max != null && count >= max;
+    if (blocked) return;
     final next = {...widget.selected};
     if (!next.add(index)) next.remove(index);
     widget.onChanged(next);
@@ -163,11 +188,22 @@ class _MultiSegmentedControlState extends State<MultiSegmentedControl> {
         color: theme.trackColor,
         shape: theme.resolvedTrackShape,
       ),
+      // Vertical segments are loose flex children: they still share a
+      // bounded height equally, and shrink-wrap under an unbounded one.
       child: Flex(
         direction: widget.axis,
+        mainAxisSize: vertical ? MainAxisSize.min : MainAxisSize.max,
         children: [
           for (var i = 0; i < widget.segments.length; i++)
-            Expanded(child: _tile(i, theme, textTheme)),
+            Flexible(
+              fit: vertical ? FlexFit.loose : FlexFit.tight,
+              child: vertical
+                  ? ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: theme.height),
+                      child: _tile(i, theme, textTheme),
+                    )
+                  : _tile(i, theme, textTheme),
+            ),
         ],
       ),
     );
@@ -177,8 +213,9 @@ class _MultiSegmentedControlState extends State<MultiSegmentedControl> {
     final segment = widget.segments[i];
     final on = widget.selected.contains(i);
     final active = _active(i);
-    final color = theme.colorFor(selected: on, enabled: active);
-    final style = theme.resolvedLabelStyle(
+    final palette = theme.copyWith(selectedLabelColor: segment.selectedColor);
+    final color = palette.colorFor(selected: on, enabled: active);
+    final style = palette.resolvedLabelStyle(
       textTheme,
       selected: on,
       enabled: active,
@@ -196,6 +233,12 @@ class _MultiSegmentedControlState extends State<MultiSegmentedControl> {
         enabled: active,
         focusNode: _nodes[i],
         descendantsAreFocusable: false,
+        onShowHoverHighlight: (on) {
+          if (mounted) setState(() => _hovered = on ? i : null);
+        },
+        onShowFocusHighlight: (on) {
+          if (mounted) setState(() => _focused = on ? i : null);
+        },
         onFocusChange: (focused) {
           if (focused && _roving != i) setState(() => _roving = i);
         },
@@ -224,34 +267,29 @@ class _MultiSegmentedControlState extends State<MultiSegmentedControl> {
           onTap: active ? () => _toggle(i) : null,
           child: DecoratedBox(
             decoration: ShapeDecoration(
-              color: on ? theme.indicatorColor : null,
+              color: on ? segment.indicatorColor ?? theme.indicatorColor : null,
               shape: theme.resolvedIndicatorShape,
             ),
-            child: Padding(
-              padding: theme.segmentPadding,
-              child: Center(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (segment.icon != null) ...[
-                      Icon(
-                        on
-                            ? segment.selectedIcon ?? segment.icon
-                            : segment.icon,
-                        size: theme.iconSize,
-                        color: color,
-                      ),
-                      SizedBox(width: theme.iconLabelSpacing),
-                    ],
-                    Flexible(
-                      child: Text(
-                        segment.label,
-                        style: style,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
+            child: DecoratedBox(
+              decoration: ShapeDecoration(
+                color: theme.overlayFor(
+                  hovered: active && _hovered == i,
+                  focused: _focused == i,
+                ),
+                shape: _focused == i && theme.focusOutlineWidth > 0
+                    ? theme.resolvedFocusOutlineShape
+                    : theme.resolvedIndicatorShape,
+              ),
+              child: Padding(
+                padding: theme.segmentPadding,
+                child: Center(
+                  child: SegmentContent(
+                    segment: segment,
+                    theme: theme,
+                    style: style,
+                    color: color,
+                    selected: on,
+                  ),
                 ),
               ),
             ),

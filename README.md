@@ -1,15 +1,20 @@
 # sliding_segmented_control
 
-**[Try the live demo →](https://ctrlaltdevelop.github.io/sliding_segmented_control/)** — the example app, running in your browser.
+<p align="center">
+  <a href="https://ctrlaltdev.me/sliding_segmented_control/">
+    <img src="https://img.shields.io/badge/%E2%96%B6_LIVE_DEMO-Try_it_in_your_browser-0175C2?style=for-the-badge&logo=flutter&logoColor=white&labelColor=0F172A" alt="Live demo: try it in your browser" height="44">
+  </a>
+</p>
 
 [![pub package](https://img.shields.io/pub/v/sliding_segmented_control.svg)](https://pub.dev/packages/sliding_segmented_control)
 [![pub points](https://img.shields.io/pub/points/sliding_segmented_control)](https://pub.dev/packages/sliding_segmented_control/score)
-[![CI](https://github.com/CtrlAltDevelop/sliding_segmented_control/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/sliding_segmented_control/actions/workflows/ci.yml)
+[![pub likes](https://img.shields.io/pub/likes/sliding_segmented_control)](https://pub.dev/packages/sliding_segmented_control/score)
+[![CI](https://github.com/CtrlAltDevelop/sliding_segmented_control/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CtrlAltDevelop/sliding_segmented_control/actions/workflows/ci.yml?query=branch%3Amain)
 [![license: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](https://github.com/CtrlAltDevelop/sliding_segmented_control/blob/main/LICENSE)
+[![live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://ctrlaltdev.me/sliding_segmented_control/)
 [![Dart](https://img.shields.io/badge/Dart-%5E3.12-0175C2?logo=dart&logoColor=white)](https://dart.dev)
 [![Flutter](https://img.shields.io/badge/Flutter-%E2%89%A53.44-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
-[![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/sliding_segmented_control)](https://github.com/CtrlAltDevelop/sliding_segmented_control/commits)
-[![live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://ctrlaltdevelop.github.io/sliding_segmented_control/)
+[![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/sliding_segmented_control/main)](https://github.com/CtrlAltDevelop/sliding_segmented_control/commits/main)
 
 A segmented control whose selection is marked by a **pill that slides** between
 segments, rather than by a highlighted button — plus `SegmentedBody`, which
@@ -54,7 +59,7 @@ Or add it to `pubspec.yaml` yourself — it is a runtime dependency:
 ```yaml
 dependencies:
   material_ui: ">=1.0.0 <2.0.0"
-  sliding_segmented_control: ">=1.5.0 <2.0.0"
+  sliding_segmented_control: ">=1.6.0 <2.0.0"
 ```
 
 then:
@@ -123,6 +128,12 @@ instead.
 | `labelStyle` / `selectedLabelStyle` | theme | Per-instance text styles |
 | `trackColor`, `indicatorColor`, `selectedLabelColor`, `unselectedLabelColor` | theme | Per-instance colours |
 | `semanticLabel` | null | Screen-reader label for the control as a whole |
+| `onSegmentReselected` | null | Called when the selected segment is tapped (or Space / Enter) again |
+| `separatorColor` | theme | Hairlines between segments, fading out beside the indicator |
+| `indicatorGradient` | theme | Gradient filling the indicator |
+| `spring` | null | A `SpringDescription` that moves the indicator instead of `duration` / `curve` |
+| `contentLayout` | `row` | `SegmentContentLayout.stacked` puts the icon above the label; give it a taller `height` |
+| `fadeEdges` | `false` | Fades the edges of a `scrollable` control that has more segments past them |
 
 A `Segment` is a `label`, an optional `icon`, and `enabled` — a disabled
 segment is dimmed and ignores input. It also takes a `semanticLabel` and a
@@ -135,12 +146,41 @@ segment is dimmed and ignores input. It also takes a `semanticLabel` and a
 | `iconWidget` | A widget in place of `icon` — an avatar, an SVG, a flag. Takes the segment's colour through `IconTheme` |
 | `badge` | A widget after the label — a count, a dot, a status chip |
 | `child` | Replaces the icon and label outright. `label` stays on as the screen-reader text |
+| `selectedColor` | Label and icon colour while this segment is selected |
+| `indicatorColor` | Indicator colour under this segment; blends as it slides. A gradient takes precedence |
 
 ```dart
 Segment(label: 'Inbox', icon: Icons.inbox_outlined, badge: const Text('12'))
 ```
 
 `Segment` and `SegmentPage` compare by value and have a `copyWith`.
+
+### `SegmentedFormField`
+
+The control as a `Form` field: it keeps the selected index, takes part in
+`validate`, `save` and `reset`, and shows the error underneath.
+
+```dart
+SegmentedFormField(
+  segments: const [Segment(label: 'Choose'), Segment(label: 'Buy')],
+  validator: (i) => i == 0 ? 'Pick a side' : null,
+  onSaved: (i) => side = i,
+)
+```
+
+### `MultiSegmentedControl`
+
+Any number of segments on at once. `minSelected` and `maxSelected` bound the
+selection: a toggle that would cross either is ignored.
+
+```dart
+MultiSegmentedControl(
+  segments: const [Segment(label: 'Bold'), Segment(label: 'Italic')],
+  selected: styles,
+  minSelected: 1,
+  onChanged: (next) => setState(() => styles = next),
+)
+```
 
 ### Sizing
 
@@ -196,6 +236,7 @@ on the pill is an ordinary tap.
 | `spacing` | `14` | Gap between the control and the body |
 | `controlMargin` | `zero` | Padding around the control, outside its track |
 | `bodyExpanded` | `false` | Whether the body fills the remaining height |
+| `maintainState` | `false` | Whether visited pages keep their state while another is shown |
 | `bodyDuration` | 200 ms | How long the body takes to change |
 | `bodyTransition` | `fade` | One of the ready-made transitions below |
 | `transitionBuilder` | null | A transition of your own, overriding `bodyTransition` |
@@ -278,6 +319,8 @@ over whatever the extension says.
 | `height` | `44` | Height of the whole control |
 | `iconSize` / `iconLabelSpacing` | `14` / `4` | Segment icon metrics |
 | `indicatorShadows` | none | Shadows cast by the pill |
+| `indicatorGradient` | null | Gradient fill of the indicator, over `indicatorColor` |
+| `separatorColor` | null | Hairlines between segments. Null draws none |
 
 With no extension registered, `SegmentedControlTheme.of` falls back to
 `SegmentedControlTheme.fromScheme(Theme.of(context).colorScheme)` — a tinted

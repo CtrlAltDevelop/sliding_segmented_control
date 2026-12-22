@@ -31,7 +31,15 @@ class SegmentedTrack extends MultiChildRenderObjectWidget {
     this.axis = Axis.horizontal,
     this.flexes,
     this.minSegmentExtent = 0,
-  }) : super(children: [indicator, ...segments]);
+    this.separatorColor,
+  }) : super(
+         // Each segment is its own layer, so a moving indicator does not
+         // repaint them.
+         children: [
+           indicator,
+           for (final segment in segments) RepaintBoundary(child: segment),
+         ],
+       );
 
   /// Where the indicator sits, as a continuous index into the segments: `1.0`
   /// is centred on the second segment, `1.5` halfway to the third.
@@ -54,6 +62,9 @@ class SegmentedTrack extends MultiChildRenderObjectWidget {
   /// the track has no fixed height to share out.
   final double minSegmentExtent;
 
+  /// Colour of the hairlines between segments, or null for none.
+  final Color? separatorColor;
+
   @override
   RenderSegmentedTrack createRenderObject(BuildContext context) =>
       RenderSegmentedTrack(
@@ -63,6 +74,7 @@ class SegmentedTrack extends MultiChildRenderObjectWidget {
         axis: axis,
         flexes: flexes,
         minSegmentExtent: minSegmentExtent,
+        separatorColor: separatorColor,
       );
 
   @override
@@ -76,7 +88,8 @@ class SegmentedTrack extends MultiChildRenderObjectWidget {
       ..textDirection = textDirection
       ..axis = axis
       ..flexes = flexes
-      ..minSegmentExtent = minSegmentExtent;
+      ..minSegmentExtent = minSegmentExtent
+      ..separatorColor = separatorColor;
   }
 }
 
@@ -100,6 +113,7 @@ class RenderSegmentedTrack extends RenderBox
     Axis axis = Axis.horizontal,
     List<double>? flexes,
     double minSegmentExtent = 0,
+    Color? separatorColor,
   }) // Named parameters cannot be private, so these cannot be initialising
     // formals.
     : _position = position,
@@ -107,7 +121,16 @@ class RenderSegmentedTrack extends RenderBox
        _textDirection = textDirection,
        _axis = axis,
        _flexes = flexes,
-       _minSegmentExtent = minSegmentExtent;
+       _minSegmentExtent = minSegmentExtent,
+       _separatorColor = separatorColor;
+
+  Color? _separatorColor;
+  Color? get separatorColor => _separatorColor;
+  set separatorColor(Color? value) {
+    if (_separatorColor == value) return;
+    _separatorColor = value;
+    super.markNeedsPaint();
+  }
 
   double _position;
   double get position => _position;
@@ -115,6 +138,22 @@ class RenderSegmentedTrack extends RenderBox
     if (_position == value) return;
     _position = value;
     // The indicator moves; the segments stay as they are.
+    _moveIndicator();
+  }
+
+  /// Repaints alone when the indicator only has to move, and relays it out
+  /// when it also has to change size.
+  void _moveIndicator() {
+    final indicator = firstChild;
+    if (!_segmentsDirty && indicator != null && indicator.hasSize) {
+      final (start, extent) = _indicatorSpan();
+      final current = _vertical ? indicator.size.height : indicator.size.width;
+      if (extent == current) {
+        _placeIndicator(indicator, start);
+        markNeedsPaint();
+        return;
+      }
+    }
     super.markNeedsLayout();
   }
 
@@ -473,19 +512,30 @@ class RenderSegmentedTrack extends RenderBox
     final indicator = firstChild;
     if (indicator == null) return;
 
-    final clamped = position.clamp(0, segmentCount - 1).toDouble();
-    final low = clamped.floor();
-    final high = math.min(low + 1, segmentCount - 1);
-    final t = clamped - low;
-
-    final extent = _lerp(_extents[low], _extents[high], t);
-    final start = _lerp(_starts[low], _starts[high], t);
+    final (start, extent) = _indicatorSpan();
 
     indicator.layout(
       _vertical
           ? BoxConstraints.tightFor(width: size.width, height: extent)
           : BoxConstraints.tightFor(width: extent, height: size.height),
+      parentUsesSize: true,
     );
+    _placeIndicator(indicator, start);
+  }
+
+  /// The indicator's start edge and main-axis extent at [position].
+  (double, double) _indicatorSpan() {
+    final clamped = position.clamp(0, segmentCount - 1).toDouble();
+    final low = clamped.floor();
+    final high = math.min(low + 1, segmentCount - 1);
+    final t = clamped - low;
+    return (
+      _lerp(_starts[low], _starts[high], t),
+      _lerp(_extents[low], _extents[high], t),
+    );
+  }
+
+  void _placeIndicator(RenderBox indicator, double start) {
     (indicator.parentData! as SegmentedTrackParentData).offset = _vertical
         ? Offset(0, start)
         : Offset(start, 0);
@@ -537,7 +587,32 @@ class RenderSegmentedTrack extends RenderBox
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
       defaultHitTestChildren(result, position: position);
 
+  /// How opaque the separator after segment [i] is: hidden beside the
+  /// indicator, fading back in as the indicator moves away.
+  @visibleForTesting
+  double separatorOpacity(int i) =>
+      ((position - (i + 0.5)).abs() - 0.5).clamp(0.0, 1.0);
+
   @override
-  void paint(PaintingContext context, Offset offset) =>
-      defaultPaint(context, offset);
+  void paint(PaintingContext context, Offset offset) {
+    final color = separatorColor;
+    if (color != null) _paintSeparators(context.canvas, offset, color);
+    defaultPaint(context, offset);
+  }
+
+  void _paintSeparators(Canvas canvas, Offset offset, Color color) {
+    final cross = _vertical ? size.width : size.height;
+    for (var i = 0; i < _extents.length - 1; i++) {
+      final opacity = separatorOpacity(i);
+      if (opacity == 0) continue;
+      final edge = _rtl ? _starts[i] : _starts[i] + _extents[i];
+      final paint = Paint()..color = color.withValues(alpha: color.a * opacity);
+      canvas.drawRect(
+        _vertical
+            ? Rect.fromLTWH(cross / 4, edge - 0.5, cross / 2, 1).shift(offset)
+            : Rect.fromLTWH(edge - 0.5, cross / 4, 1, cross / 2).shift(offset),
+        paint,
+      );
+    }
+  }
 }

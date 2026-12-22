@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'maintained_page.dart';
 import 'segment.dart';
 import 'segment_sizing.dart';
 import 'segmented_body_transition.dart';
@@ -55,6 +56,7 @@ class SegmentedBody extends StatefulWidget {
     this.indicatorDuration = kSegmentedControlDuration,
     this.indicatorCurve = Curves.easeInOut,
     this.semanticLabel,
+    this.maintainState = false,
   }) : assert(pages.length > 0, 'pages must not be empty'),
        assert(
          initialIndex >= 0 && initialIndex < pages.length,
@@ -94,7 +96,7 @@ class SegmentedBody extends StatefulWidget {
   /// horizontally-scrolling body; turn it on for bodies that don't scroll
   /// sideways.
   ///
-  /// A swipe that would land on a disabled segment is ignored.
+  /// A swipe that would land on a disabled or loading segment is ignored.
   final bool enableSwipe;
 
   /// Whether a selection change fires haptic feedback.
@@ -142,6 +144,13 @@ class SegmentedBody extends StatefulWidget {
   /// Screen-reader label for the control.
   final String? semanticLabel;
 
+  /// Whether a page keeps its state — scroll offset, text, controllers —
+  /// after another is selected. Pages are still built only once first
+  /// selected; hidden ones are offstage with their tickers paused.
+  ///
+  /// Pages are matched by index.
+  final bool maintainState;
+
   @override
   State<SegmentedBody> createState() => _SegmentedBodyState();
 }
@@ -160,6 +169,12 @@ class _SegmentedBodyState extends State<SegmentedBody> {
   /// and the direction is lost.
   late int _lastIndex;
   int _direction = 1;
+
+  /// The pages built so far, under [SegmentedBody.maintainState].
+  Set<int> _visited = {};
+
+  /// Whether the body has been built once: pages created after that animate in.
+  bool _built = false;
 
   @override
   void initState() {
@@ -203,7 +218,8 @@ class _SegmentedBodyState extends State<SegmentedBody> {
   void _swipeBy(int offset) {
     final index = _effectiveIndex + offset;
     if (index < 0 || index >= widget.pages.length) return;
-    if (!widget.pages[index].segment.enabled) return;
+    final segment = widget.pages[index].segment;
+    if (!segment.enabled || segment.loading) return;
     if (widget.enableFeedback) HapticFeedback.selectionClick();
     _onSegmentChanged(index);
   }
@@ -213,21 +229,49 @@ class _SegmentedBodyState extends State<SegmentedBody> {
     final index = _effectiveIndex;
     final currentKey = ValueKey<int>(index);
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    Widget body = AnimatedSwitcher(
-      duration: reduceMotion ? Duration.zero : widget.bodyDuration,
-      transitionBuilder:
-          widget.transitionBuilder ??
-          widget.bodyTransition.builder(
-            direction: _direction,
-            currentKey: currentKey,
-            textDirection: Directionality.of(context),
-          ),
-      layoutBuilder: (currentChild, previousChildren) => Stack(
-        alignment: Alignment.topCenter,
-        children: [...previousChildren, ?currentChild],
-      ),
-      child: KeyedSubtree(key: currentKey, child: widget.pages[index].child),
-    );
+    final duration = reduceMotion ? Duration.zero : widget.bodyDuration;
+    final transition =
+        widget.transitionBuilder ??
+        widget.bodyTransition.builder(
+          direction: _direction,
+          currentKey: currentKey,
+          textDirection: Directionality.of(context),
+        );
+    _visited = widget.maintainState
+        ? {..._visited.where((i) => i < widget.pages.length), index}
+        : {};
+    Widget body = widget.maintainState
+        ? Stack(
+            alignment: Alignment.topCenter,
+            children: [
+              // The selected page last, so that it paints on top.
+              for (final i in [..._visited.where((i) => i != index), index])
+                MaintainedPage(
+                  key: ValueKey<int>(i),
+                  active: i == index,
+                  animateIn: _built,
+                  duration: duration,
+                  transitionBuilder: transition,
+                  child: KeyedSubtree(
+                    key: ValueKey<int>(i),
+                    child: widget.pages[i].child,
+                  ),
+                ),
+            ],
+          )
+        : AnimatedSwitcher(
+            duration: duration,
+            transitionBuilder: transition,
+            layoutBuilder: (currentChild, previousChildren) => Stack(
+              alignment: Alignment.topCenter,
+              children: [...previousChildren, ?currentChild],
+            ),
+            child: KeyedSubtree(
+              key: currentKey,
+              child: widget.pages[index].child,
+            ),
+          );
+    _built = true;
     // Keeps the body's repaints apart from the control's sliding pill.
     body = RepaintBoundary(child: body);
 

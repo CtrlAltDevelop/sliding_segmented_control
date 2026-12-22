@@ -22,4 +22,5 @@ export 'src/segment_sizing.dart';
 export 'src/segmented_body.dart';
 export 'src/segmented_body_transition.dart';
 export 'src/segmented_control_theme.dart';
+export 'src/segmented_form_field.dart';
 export 'src/sliding_segmented_control.dart';

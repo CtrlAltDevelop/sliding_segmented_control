@@ -1,5 +1,14 @@
 import 'package:flutter/widgets.dart';
 
+/// How a segment arranges its icon and label.
+enum SegmentContentLayout {
+  /// The icon before the label. The default.
+  row,
+
+  /// The icon above the label. Give the control a taller `height` to fit both.
+  stacked,
+}
+
 /// One segment of a [SlidingSegmentedControl].
 ///
 /// A segment is a [label], an optional leading [icon], and whether it can be
@@ -31,6 +40,8 @@ class Segment {
     this.flex = 1,
     this.semanticLabel,
     this.tooltip,
+    this.selectedColor,
+    this.indicatorColor,
   }) : assert(
          icon == null || iconWidget == null,
          'Give a segment either an icon or an iconWidget, not both',
@@ -89,6 +100,15 @@ class Segment {
   /// Long-press tooltip. No tooltip is shown when null.
   final String? tooltip;
 
+  /// Label and icon colour while this segment is selected, overriding the
+  /// theme's `selectedLabelColor`. A colour set on the label style still wins.
+  final Color? selectedColor;
+
+  /// Indicator colour under this segment, overriding the theme's
+  /// `indicatorColor`. The indicator blends between colours as it slides.
+  /// An indicator gradient, when set, takes precedence.
+  final Color? indicatorColor;
+
   /// A copy of this segment with the given fields replaced.
   Segment copyWith({
     String? label,
@@ -103,6 +123,8 @@ class Segment {
     double? flex,
     String? semanticLabel,
     String? tooltip,
+    Color? selectedColor,
+    Color? indicatorColor,
   }) => Segment(
     label: label ?? this.label,
     icon: icon ?? this.icon,
@@ -116,6 +138,8 @@ class Segment {
     flex: flex ?? this.flex,
     semanticLabel: semanticLabel ?? this.semanticLabel,
     tooltip: tooltip ?? this.tooltip,
+    selectedColor: selectedColor ?? this.selectedColor,
+    indicatorColor: indicatorColor ?? this.indicatorColor,
   );
 
   @override
@@ -133,7 +157,9 @@ class Segment {
           other.enabled == enabled &&
           other.loading == loading &&
           other.semanticLabel == semanticLabel &&
-          other.tooltip == tooltip;
+          other.tooltip == tooltip &&
+          other.selectedColor == selectedColor &&
+          other.indicatorColor == indicatorColor;
 
   @override
   int get hashCode => Object.hash(
@@ -149,6 +175,8 @@ class Segment {
     loading,
     semanticLabel,
     tooltip,
+    selectedColor,
+    indicatorColor,
   );
 
   @override
@@ -175,6 +203,8 @@ class SegmentPage {
     double flex = 1,
     String? semanticLabel,
     String? tooltip,
+    Color? selectedColor,
+    Color? indicatorColor,
   }) : segment = Segment(
          label: label,
          icon: icon,
@@ -187,6 +217,8 @@ class SegmentPage {
          loading: loading,
          semanticLabel: semanticLabel,
          tooltip: tooltip,
+         selectedColor: selectedColor,
+         indicatorColor: indicatorColor,
        );
 
   /// The segment in the control.
