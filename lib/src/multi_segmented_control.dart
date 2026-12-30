@@ -135,13 +135,17 @@ class _MultiSegmentedControlState extends State<MultiSegmentedControl> {
   }
 
   void _toggle(int index) {
-    final count = widget.selected.length;
+    // Indices left over from a longer list of segments do not count.
+    final next = {
+      for (final i in widget.selected)
+        if (i >= 0 && i < widget.segments.length) i,
+    };
+    final count = next.length;
     final max = widget.maxSelected;
     final blocked = widget.selected.contains(index)
         ? count <= widget.minSelected
         : max != null && count >= max;
     if (blocked) return;
-    final next = {...widget.selected};
     if (!next.add(index)) next.remove(index);
     widget.onChanged(next);
   }
@@ -221,12 +225,13 @@ class _MultiSegmentedControlState extends State<MultiSegmentedControl> {
       enabled: active,
     );
 
-    return Semantics(
+    Widget tile = Semantics(
       button: true,
       selected: on,
       focusable: active,
       enabled: active,
       label: segment.semanticLabel ?? segment.label,
+      hint: segment.semanticLabel == null ? segment.subtitle : null,
       excludeSemantics: true,
       onTap: active ? () => _toggle(i) : null,
       child: FocusableActionDetector(
@@ -297,5 +302,9 @@ class _MultiSegmentedControlState extends State<MultiSegmentedControl> {
         ),
       ),
     );
+    if (segment.tooltip != null) {
+      tile = Tooltip(message: segment.tooltip!, child: tile);
+    }
+    return tile;
   }
 }

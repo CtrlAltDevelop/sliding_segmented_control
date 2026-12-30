@@ -191,6 +191,14 @@ class _SegmentedBodyState extends State<SegmentedBody> {
   @override
   void didUpdateWidget(SegmentedBody oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Remember what the host shows, so that handing the selection back to
+    // this widget does not jump to a stale page.
+    final held = oldWidget.selectedIndex;
+    if (widget.selectedIndex != null) {
+      _selectedIndex = _effectiveIndex;
+    } else if (held != null) {
+      _selectedIndex = held;
+    }
     // Keep our own index in range when the host swaps a shorter page list in.
     if (_selectedIndex >= widget.pages.length) {
       _selectedIndex = widget.pages.length - 1;

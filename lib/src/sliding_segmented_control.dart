@@ -414,7 +414,8 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
 
   void _onDragEnd(DragEndDetails details) {
     if (!_dragging) return;
-    final index = _position.value.round();
+    // Segments may have been removed since the last drag update.
+    final index = _position.value.round().clamp(0, widget.segments.length - 1);
     setState(_endDrag);
     _select(index);
   }
@@ -478,10 +479,13 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
       return;
     }
     final context = _keys[index].currentContext;
-    if (context == null) return;
+    final target = context?.findRenderObject();
+    if (context == null || target == null) return;
     _scrolledTo = index;
-    Scrollable.ensureVisible(
-      context,
+    // Only this control's own scroll view: `Scrollable.ensureVisible` would
+    // scroll every ancestor too, jumping the page to the control.
+    Scrollable.of(context).position.ensureVisible(
+      target,
       duration: _duration,
       curve: widget.curve,
       alignmentPolicy: ScrollPositionAlignmentPolicy.explicit,
@@ -556,8 +560,9 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
     final textTheme = Theme.of(context).textTheme;
     final textDirection = Directionality.of(context);
 
-    if (widget.sizing == SegmentSizing.scrollable &&
-        widget.selectedIndex != _scrolledTo) {
+    if (widget.sizing != SegmentSizing.scrollable) {
+      _scrolledTo = null;
+    } else if (widget.selectedIndex != _scrolledTo) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _ensureVisible(widget.selectedIndex);
       });
@@ -796,6 +801,8 @@ class _SegmentTile extends StatelessWidget {
       selected: selected,
       enabled: enabled,
       label: segment.semanticLabel ?? segment.label,
+      // The subtitle is visible text, so it is read out too.
+      hint: segment.semanticLabel == null ? segment.subtitle : null,
       excludeSemantics: true,
       onTap: enabled ? onTap : null,
       child: FocusableActionDetector(
