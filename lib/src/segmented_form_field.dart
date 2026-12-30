@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'segment.dart';
 import 'segment_sizing.dart';
+import 'segmented_field_error.dart';
 import 'sliding_segmented_control.dart';
 
 /// A [SlidingSegmentedControl] as a [Form] field: it keeps the selected index,
@@ -34,41 +35,21 @@ class SegmentedFormField extends FormField<int> {
          'initialValue must be a valid index into segments',
        ),
        super(
-         builder: (field) {
-           final error = field.errorText;
-           final theme = Theme.of(field.context);
-           return Column(
-             mainAxisSize: MainAxisSize.min,
-             crossAxisAlignment: CrossAxisAlignment.start,
-             children: [
-               SlidingSegmentedControl(
-                 segments: segments,
-                 selectedIndex: field.value!.clamp(0, segments.length - 1),
-                 onSegmentChanged: (i) {
-                   field.didChange(i);
-                   onChanged?.call(i);
-                 },
-                 enabled: enabled,
-                 sizing: sizing,
-                 axis: axis,
-                 height: height,
-                 semanticLabel: semanticLabel,
-               ),
-               if (error != null)
-                 Semantics(
-                   liveRegion: true,
-                   child: Padding(
-                     padding: const EdgeInsets.only(top: 6),
-                     child: Text(
-                       error,
-                       style: theme.textTheme.bodySmall?.copyWith(
-                         color: theme.colorScheme.error,
-                       ),
-                     ),
-                   ),
-                 ),
-             ],
-           );
-         },
+         builder: (field) => SegmentedFieldError(
+           errorText: field.errorText,
+           child: SlidingSegmentedControl(
+             segments: segments,
+             selectedIndex: field.value!.clamp(0, segments.length - 1),
+             onSegmentChanged: (i) {
+               field.didChange(i);
+               onChanged?.call(i);
+             },
+             enabled: enabled,
+             sizing: sizing,
+             axis: axis,
+             height: height,
+             semanticLabel: semanticLabel,
+           ),
+         ),
        );
 }
