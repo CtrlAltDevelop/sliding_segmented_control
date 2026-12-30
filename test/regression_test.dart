@@ -267,4 +267,38 @@ void main() {
       expect(changes, isEmpty);
     });
   });
+
+  // The web maps Enter to ButtonActivateIntent, which the VM never sends by key.
+  testWidgets('the focused segment answers the web Enter intent', (
+    tester,
+  ) async {
+    final single = <int>[];
+    final multi = <Set<int>>[];
+    const segments = [Segment(label: 'A'), Segment(label: 'B')];
+    for (final control in [
+      SlidingSegmentedControl(
+        segments: segments,
+        selectedIndex: 0,
+        autofocus: true,
+        onSegmentChanged: single.add,
+        onSegmentReselected: single.add,
+      ),
+      MultiSegmentedControl(
+        segments: segments,
+        selected: const {},
+        onChanged: multi.add,
+      ),
+    ]) {
+      await tester.pumpWidget(host(control));
+      if (control is MultiSegmentedControl) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      }
+      await tester.pump();
+      Actions.invoke(primaryFocus!.context!, const ButtonActivateIntent());
+    }
+    expect(single, [0]);
+    expect(multi, [
+      {0},
+    ]);
+  });
 }

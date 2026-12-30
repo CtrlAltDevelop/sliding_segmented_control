@@ -187,6 +187,13 @@ class SegmentTile extends StatelessWidget {
               return null;
             },
           ),
+          // What Enter sends on the web.
+          ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+            onInvoke: (_) {
+              onTap();
+              return null;
+            },
+          ),
           _MoveSelectionIntent: CallbackAction<_MoveSelectionIntent>(
             onInvoke: (intent) {
               onMove(intent.delta);

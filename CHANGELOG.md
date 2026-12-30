@@ -21,6 +21,7 @@ All additions are opt-in; defaults keep the previous behaviour.
   `onDisabledSegmentTap`.
 - **Performance.** Minor: a frame of the indicator's slide no longer creates new
   repaint boundary widgets for the segments.
+- **Fixed.** On the web, Enter now selects or toggles the focused segment.
 - **Fixed.** A `scrollable` control no longer scrolls the page around it to
   bring itself into view.
 - **Fixed.** A `scrollable` control scrolls to the selection again after

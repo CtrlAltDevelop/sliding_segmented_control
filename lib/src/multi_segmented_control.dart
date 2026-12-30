@@ -317,6 +317,13 @@ class _MultiSegmentedControlState extends State<MultiSegmentedControl> {
               return null;
             },
           ),
+          // What Enter sends on the web.
+          ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+            onInvoke: (_) {
+              _toggle(i);
+              return null;
+            },
+          ),
           _MoveFocusIntent: CallbackAction<_MoveFocusIntent>(
             onInvoke: (intent) {
               _move(i, intent.delta);
