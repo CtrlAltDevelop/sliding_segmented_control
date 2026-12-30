@@ -57,7 +57,16 @@ class SegmentedBody extends StatefulWidget {
     this.indicatorCurve = Curves.easeInOut,
     this.semanticLabel,
     this.maintainState = false,
-  }) : assert(pages.length > 0, 'pages must not be empty'),
+    this.controller,
+    this.controlAtBottom = false,
+    this.onSegmentReselected,
+    this.onSegmentLongPress,
+    this.onDisabledSegmentTap,
+  }) : assert(
+         controller == null || selectedIndex == null,
+         'Give either a controller or a selectedIndex, not both',
+       ),
+       assert(pages.length > 0, 'pages must not be empty'),
        assert(
          initialIndex >= 0 && initialIndex < pages.length,
          'initialIndex must be a valid index into pages',
@@ -151,12 +160,32 @@ class SegmentedBody extends StatefulWidget {
   /// Pages are matched by index.
   final bool maintainState;
 
+  /// Holds the selection where the host can reach it: set its value to move to
+  /// a segment from anywhere, or listen to it to follow along. Picks are
+  /// written back to it. Mutually exclusive with [selectedIndex].
+  ///
+  /// The host disposes it. [initialIndex] is ignored while it is set.
+  final ValueNotifier<int>? controller;
+
+  /// Whether the control sits under the body instead of above it.
+  final bool controlAtBottom;
+
+  /// See [SlidingSegmentedControl.onSegmentReselected].
+  final ValueChanged<int>? onSegmentReselected;
+
+  /// See [SlidingSegmentedControl.onSegmentLongPress].
+  final ValueChanged<int>? onSegmentLongPress;
+
+  /// See [SlidingSegmentedControl.onDisabledSegmentTap].
+  final ValueChanged<int>? onDisabledSegmentTap;
+
   @override
   State<SegmentedBody> createState() => _SegmentedBodyState();
 }
 
 class _SegmentedBodyState extends State<SegmentedBody> {
-  late int _selectedIndex = widget.selectedIndex ?? widget.initialIndex;
+  late int _selectedIndex =
+      widget.selectedIndex ?? widget.controller?.value ?? widget.initialIndex;
 
   /// The index the body last settled on, and which way it moved to get to the
   /// current one: `1` towards the end, `-1` towards the start.
@@ -180,21 +209,35 @@ class _SegmentedBodyState extends State<SegmentedBody> {
   void initState() {
     super.initState();
     _lastIndex = _effectiveIndex;
+    widget.controller?.addListener(_onControllerChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.controller?.removeListener(_onControllerChanged);
+    super.dispose();
   }
 
   /// The index to show: the host's while controlled, ours otherwise.
-  int get _effectiveIndex => (widget.selectedIndex ?? _selectedIndex).clamp(
-    0,
-    widget.pages.length - 1,
-  );
+  int get _effectiveIndex =>
+      (widget.selectedIndex ?? widget.controller?.value ?? _selectedIndex)
+          .clamp(0, widget.pages.length - 1);
+
+  void _onControllerChanged() {
+    setState(() => _recordDirection(_effectiveIndex));
+  }
 
   @override
   void didUpdateWidget(SegmentedBody oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.controller != oldWidget.controller) {
+      oldWidget.controller?.removeListener(_onControllerChanged);
+      widget.controller?.addListener(_onControllerChanged);
+    }
     // Remember what the host shows, so that handing the selection back to
     // this widget does not jump to a stale page.
-    final held = oldWidget.selectedIndex;
-    if (widget.selectedIndex != null) {
+    final held = oldWidget.selectedIndex ?? oldWidget.controller?.value;
+    if (widget.selectedIndex != null || widget.controller != null) {
       _selectedIndex = _effectiveIndex;
     } else if (held != null) {
       _selectedIndex = held;
@@ -214,7 +257,10 @@ class _SegmentedBodyState extends State<SegmentedBody> {
   }
 
   void _onSegmentChanged(int index) {
-    if (widget.selectedIndex == null) {
+    final controller = widget.controller;
+    if (controller != null) {
+      controller.value = index;
+    } else if (widget.selectedIndex == null) {
       _recordDirection(index);
       setState(() => _selectedIndex = index);
     }
@@ -297,29 +343,41 @@ class _SegmentedBodyState extends State<SegmentedBody> {
       );
     }
 
+    // Keyed, so that changing [SegmentedBody.controlAtBottom] moves the two
+    // rather than rebuilding them and losing page state.
+    const bodyKey = ValueKey('body');
+    final children = [
+      Padding(
+        key: const ValueKey('control'),
+        padding: widget.controlMargin,
+        child: SlidingSegmentedControl(
+          segments: [for (final page in widget.pages) page.segment],
+          selectedIndex: index,
+          onSegmentChanged: _onSegmentChanged,
+          enabled: widget.enabled,
+          sizing: widget.sizing,
+          enableDrag: widget.enableDrag,
+          enableFeedback: widget.enableFeedback,
+          autofocus: widget.autofocus,
+          padding: widget.controlPadding,
+          height: widget.controlHeight,
+          duration: widget.indicatorDuration,
+          curve: widget.indicatorCurve,
+          semanticLabel: widget.semanticLabel,
+          onSegmentReselected: widget.onSegmentReselected,
+          onSegmentLongPress: widget.onSegmentLongPress,
+          onDisabledSegmentTap: widget.onDisabledSegmentTap,
+        ),
+      ),
+      if (widget.bodyExpanded)
+        Expanded(key: bodyKey, child: body)
+      else
+        KeyedSubtree(key: bodyKey, child: body),
+    ];
+
     return Column(
       spacing: widget.spacing,
-      children: [
-        Padding(
-          padding: widget.controlMargin,
-          child: SlidingSegmentedControl(
-            segments: [for (final page in widget.pages) page.segment],
-            selectedIndex: index,
-            onSegmentChanged: _onSegmentChanged,
-            enabled: widget.enabled,
-            sizing: widget.sizing,
-            enableDrag: widget.enableDrag,
-            enableFeedback: widget.enableFeedback,
-            autofocus: widget.autofocus,
-            padding: widget.controlPadding,
-            height: widget.controlHeight,
-            duration: widget.indicatorDuration,
-            curve: widget.indicatorCurve,
-            semanticLabel: widget.semanticLabel,
-          ),
-        ),
-        if (widget.bodyExpanded) Expanded(child: body) else body,
-      ],
+      children: widget.controlAtBottom ? children.reversed.toList() : children,
     );
   }
 }

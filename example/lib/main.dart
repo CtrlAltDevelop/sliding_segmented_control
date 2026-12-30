@@ -32,6 +32,25 @@ class _ExamplePageState extends State<ExamplePage> {
   int _controlled = 0;
   bool _rtl = false;
 
+  Future<bool> _confirmLeave(BuildContext context) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Switch view?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Stay'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Switch'),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -174,6 +193,50 @@ class _ExamplePageState extends State<ExamplePage> {
                 selectedIndex: index,
                 onSegmentChanged: onChanged,
               ),
+            ),
+
+            const _SectionTitle('A custom indicator and number keys'),
+            _Uncontrolled(
+              builder: (index, onChanged) => SlidingSegmentedControl(
+                segments: const [
+                  Segment(label: 'One'),
+                  Segment(label: 'Two'),
+                  Segment(label: 'Three'),
+                ],
+                selectedIndex: index,
+                onSegmentChanged: onChanged,
+                enableNumberShortcuts: true,
+                indicatorBuilder: (context, position) => DecoratedBox(
+                  decoration: ShapeDecoration(
+                    shape: const StadiumBorder(),
+                    color: theme.colorScheme.tertiaryContainer,
+                  ),
+                ),
+              ),
+            ),
+
+            const _SectionTitle('Confirm before changing'),
+            _Uncontrolled(
+              builder: (index, onChanged) => SlidingSegmentedControl(
+                segments: const [
+                  Segment(label: 'Edit'),
+                  Segment(label: 'Preview'),
+                ],
+                selectedIndex: index,
+                onSegmentChanged: onChanged,
+                confirmSegmentChange: (_) => _confirmLeave(context),
+              ),
+            ),
+
+            const _SectionTitle('Multi-select, sized by content'),
+            MultiSegmentedFormField(
+              sizing: SegmentSizing.intrinsic,
+              initialValue: const {0},
+              segments: const [
+                Segment(label: 'Bold'),
+                Segment(label: 'Italic'),
+                Segment(label: 'Underline'),
+              ],
             ),
 
             const _SectionTitle('SegmentedBody, with a direction-aware slide'),

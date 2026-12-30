@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'segment.dart';
 import 'segment_content.dart';
+import 'segment_sizing.dart';
 import 'segmented_control_theme.dart';
+import 'segmented_track.dart';
 
 /// A segmented control where any number of segments can be on at once.
 ///
@@ -36,6 +38,8 @@ class MultiSegmentedControl extends StatefulWidget {
     this.wrapNavigation = false,
     this.minSelected = 0,
     this.maxSelected,
+    this.sizing = SegmentSizing.equal,
+    this.onSelectionBlocked,
   }) : assert(segments.length > 0, 'segments must not be empty'),
        assert(minSelected >= 0, 'minSelected must not be negative'),
        assert(
@@ -43,7 +47,7 @@ class MultiSegmentedControl extends StatefulWidget {
          'maxSelected must not be less than minSelected',
        );
 
-  /// The segments, laid out in equal shares of the width.
+  /// The segments, sharing the width as [sizing] says.
   final List<Segment> segments;
 
   /// Indices of the segments that are on.
@@ -73,6 +77,14 @@ class MultiSegmentedControl extends StatefulWidget {
   /// The most segments that can be on: a toggle that would turn one on beyond
   /// this is ignored. Null means no limit.
   final int? maxSelected;
+
+  /// How the segments share the control's width, as for
+  /// [SlidingSegmentedControl.sizing]. Equal shares by default.
+  final SegmentSizing sizing;
+
+  /// Called with the index of a segment whose toggle was ignored because of
+  /// [minSelected] or [maxSelected], to say why.
+  final ValueChanged<int>? onSelectionBlocked;
 
   @override
   State<MultiSegmentedControl> createState() => _MultiSegmentedControlState();
@@ -145,9 +157,26 @@ class _MultiSegmentedControlState extends State<MultiSegmentedControl> {
     final blocked = widget.selected.contains(index)
         ? count <= widget.minSelected
         : max != null && count >= max;
-    if (blocked) return;
+    if (blocked) {
+      widget.onSelectionBlocked?.call(index);
+      return;
+    }
     if (!next.add(index)) next.remove(index);
     widget.onChanged(next);
+  }
+
+  /// Scrolls a scrollable track to the segment that took focus. Only its own
+  /// scroll view moves, not the page around it.
+  void _showFocused(int index) {
+    final context = _nodes[index].context;
+    final target = context?.findRenderObject();
+    if (context == null || target == null) return;
+    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    Scrollable.of(context).position.ensureVisible(
+      target,
+      alignment: 0.5,
+      duration: still ? Duration.zero : const Duration(milliseconds: 250),
+    );
   }
 
   /// Moves focus to the next enabled segment [delta] steps away.
@@ -184,17 +213,11 @@ class _MultiSegmentedControlState extends State<MultiSegmentedControl> {
     ).copyWith(height: widget.height);
     final textTheme = Theme.of(context).textTheme;
 
-    return Container(
-      height: vertical ? null : theme.height,
-      padding: theme.trackPadding,
-      clipBehavior: Clip.antiAlias,
-      decoration: ShapeDecoration(
-        color: theme.trackColor,
-        shape: theme.resolvedTrackShape,
-      ),
+    Widget content;
+    if (widget.sizing == SegmentSizing.equal) {
       // Vertical segments are loose flex children: they still share a
       // bounded height equally, and shrink-wrap under an unbounded one.
-      child: Flex(
+      content = Flex(
         direction: widget.axis,
         mainAxisSize: vertical ? MainAxisSize.min : MainAxisSize.max,
         children: [
@@ -209,7 +232,39 @@ class _MultiSegmentedControlState extends State<MultiSegmentedControl> {
                   : _tile(i, theme, textTheme),
             ),
         ],
+      );
+    } else {
+      // The sliding control's track sizes by content; it has no pill here.
+      content = SegmentedTrack(
+        position: 0,
+        sizing: widget.sizing,
+        textDirection: Directionality.of(context),
+        axis: widget.axis,
+        minSegmentExtent: theme.height,
+        indicator: const SizedBox.shrink(),
+        segments: [
+          for (var i = 0; i < widget.segments.length; i++)
+            _tile(i, theme, textTheme),
+        ],
+      );
+      if (widget.sizing == SegmentSizing.scrollable) {
+        content = SingleChildScrollView(
+          scrollDirection: widget.axis,
+          physics: const ClampingScrollPhysics(),
+          child: content,
+        );
+      }
+    }
+
+    return Container(
+      height: vertical ? null : theme.height,
+      padding: theme.trackPadding,
+      clipBehavior: Clip.antiAlias,
+      decoration: ShapeDecoration(
+        color: theme.trackColor,
+        shape: theme.resolvedTrackShape,
       ),
+      child: content,
     );
   }
 
@@ -245,7 +300,9 @@ class _MultiSegmentedControlState extends State<MultiSegmentedControl> {
           if (mounted) setState(() => _focused = on ? i : null);
         },
         onFocusChange: (focused) {
-          if (focused && _roving != i) setState(() => _roving = i);
+          if (!focused) return;
+          if (widget.sizing == SegmentSizing.scrollable) _showFocused(i);
+          if (_roving != i) setState(() => _roving = i);
         },
         shortcuts: widget.axis == Axis.vertical
             ? _verticalShortcuts
@@ -288,6 +345,8 @@ class _MultiSegmentedControlState extends State<MultiSegmentedControl> {
               child: Padding(
                 padding: theme.segmentPadding,
                 child: Center(
+                  // A content-sized segment shrinks to what it draws.
+                  widthFactor: widget.sizing == SegmentSizing.equal ? null : 1,
                   child: SegmentContent(
                     segment: segment,
                     theme: theme,
