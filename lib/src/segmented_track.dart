@@ -32,14 +32,7 @@ class SegmentedTrack extends MultiChildRenderObjectWidget {
     this.flexes,
     this.minSegmentExtent = 0,
     this.separatorColor,
-  }) : super(
-         // Each segment is its own layer, so a moving indicator does not
-         // repaint them.
-         children: [
-           indicator,
-           for (final segment in segments) RepaintBoundary(child: segment),
-         ],
-       );
+  }) : super(children: [indicator, ...segments]);
 
   /// Where the indicator sits, as a continuous index into the segments: `1.0`
   /// is centred on the second segment, `1.5` halfway to the third.

@@ -573,43 +573,50 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
     final tinted = widget.segments.any((s) => s.indicatorColor != null);
     final fixed = tinted ? null : _indicator(theme, theme.indicatorColor);
 
+    // Built once here, not on every frame of the slide.
+    final flexes = [for (final segment in widget.segments) segment.flex];
+
     // The control is one tab stop, like a radio group: Tab reaches the
     // selected segment, and the arrow keys move from there.
     for (var i = 0; i < _nodes.length; i++) {
       _nodes[i].skipTraversal = i != widget.selectedIndex;
     }
 
+    // Each segment is its own layer, so a moving indicator does not repaint
+    // them; wrapped here so that a frame of the slide does not rebuild them.
     final segments = [
       for (var i = 0; i < widget.segments.length; i++)
-        _SegmentTile(
-          key: _keys[i],
-          index: i,
-          segment: widget.segments[i],
-          theme: theme,
-          textTheme: textTheme,
-          contentLayout: widget.contentLayout,
-          focusNode: _nodes[i],
-          selected: i == widget.selectedIndex,
-          enabled: _selectable(i),
-          hovered: _hovered == i,
-          focused: _focused == i,
-          autofocus: widget.autofocus && i == widget.selectedIndex,
-          onHover: (on) {
-            if (mounted) setState(() => _hovered = on ? i : null);
-          },
-          onFocus: (on) {
-            if (mounted) setState(() => _focused = on ? i : null);
-          },
-          axis: widget.axis,
-          onTap: () => _activate(i),
-          onDisabledTap: widget.enabled && widget.onDisabledSegmentTap != null
-              ? () => widget.onDisabledSegmentTap!(i)
-              : null,
-          onLongPress: widget.onSegmentLongPress == null
-              ? null
-              : () => widget.onSegmentLongPress!(i),
-          onMove: _move,
-          onMoveToEnd: _moveToEnd,
+        RepaintBoundary(
+          child: _SegmentTile(
+            key: _keys[i],
+            index: i,
+            segment: widget.segments[i],
+            theme: theme,
+            textTheme: textTheme,
+            contentLayout: widget.contentLayout,
+            focusNode: _nodes[i],
+            selected: i == widget.selectedIndex,
+            enabled: _selectable(i),
+            hovered: _hovered == i,
+            focused: _focused == i,
+            autofocus: widget.autofocus && i == widget.selectedIndex,
+            onHover: (on) {
+              if (mounted) setState(() => _hovered = on ? i : null);
+            },
+            onFocus: (on) {
+              if (mounted) setState(() => _focused = on ? i : null);
+            },
+            axis: widget.axis,
+            onTap: () => _activate(i),
+            onDisabledTap: widget.enabled && widget.onDisabledSegmentTap != null
+                ? () => widget.onDisabledSegmentTap!(i)
+                : null,
+            onLongPress: widget.onSegmentLongPress == null
+                ? null
+                : () => widget.onSegmentLongPress!(i),
+            onMove: _move,
+            onMoveToEnd: _moveToEnd,
+          ),
         ),
     ];
 
@@ -621,7 +628,7 @@ class _SlidingSegmentedControlState extends State<SlidingSegmentedControl>
         sizing: widget.sizing,
         textDirection: textDirection,
         axis: widget.axis,
-        flexes: [for (final segment in widget.segments) segment.flex],
+        flexes: flexes,
         minSegmentExtent: theme.height,
         separatorColor: theme.separatorColor,
         indicator: fixed ?? _indicator(theme, _colorAt(theme, _position.value)),

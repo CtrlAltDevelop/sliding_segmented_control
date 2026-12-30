@@ -80,4 +80,33 @@ void main() {
     expect(track.debugNeedsPaint, isTrue);
     expect(tester.getTopLeft(indicator).dx, greaterThan(start));
   });
+
+  testWidgets('a frame of the slide reuses the segment widgets', (
+    tester,
+  ) async {
+    Widget control(int selected) => host(
+      SlidingSegmentedControl(
+        segments: const [
+          Segment(label: 'A'),
+          Segment(label: 'B'),
+        ],
+        selectedIndex: selected,
+        onSegmentChanged: (_) {},
+      ),
+    );
+    List<Widget> boundaries() => tester
+        .widget<SegmentedTrack>(find.byType(SegmentedTrack))
+        .children
+        .sublist(1);
+
+    await tester.pumpWidget(control(0));
+    await tester.pumpWidget(control(1));
+    await tester.pump(const Duration(milliseconds: 40));
+    final before = boundaries();
+    await tester.pump(const Duration(milliseconds: 40));
+
+    for (var i = 0; i < before.length; i++) {
+      expect(identical(boundaries()[i], before[i]), isTrue);
+    }
+  });
 }
