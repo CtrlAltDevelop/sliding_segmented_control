@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased
+
+All additions are opt-in; defaults keep the previous behaviour.
+
+- **`confirmSegmentChange`** vetoes a selection change, synchronously or after a
+  `Future`.
+- **`segmentBuilder`** wraps or replaces what each segment draws.
+- **`indicatorBuilder`** draws a custom indicator.
+- **`onPositionChanged`** reports the indicator's continuous position.
+- **`scaleHeightWithText`** grows the control with the text scale.
+- **`enableNumberShortcuts`** selects segments with the keys 1 to 9.
+- **`MultiSegmentedControl.sizing`**: `intrinsic` and `scrollable` segments.
+- **`MultiSegmentedControl.onSelectionBlocked`** reports a toggle ignored
+  because of `minSelected` or `maxSelected`.
+- **`MultiSegmentedFormField`**, the multi-select control as a `Form` field.
+- **`SegmentedBody.controller`** holds the selection in a `ValueNotifier<int>`.
+- **`SegmentedBody.controlAtBottom`** puts the control under the body.
+- **`SegmentedBody`** forwards `onSegmentReselected`, `onSegmentLongPress` and
+  `onDisabledSegmentTap`.
+- **Performance.** Minor: a frame of the indicator's slide no longer creates new
+  repaint boundary widgets for the segments.
+- **Fixed.** A `scrollable` control no longer scrolls the page around it to
+  bring itself into view.
+- **Fixed.** A `scrollable` control scrolls to the selection again after
+  `sizing` was changed away and back.
+- **Fixed.** Removing segments during a drag no longer throws a `RangeError`.
+- **Fixed.** `MultiSegmentedControl` shows `Segment.tooltip`.
+- **Fixed.** Out-of-range indices in `MultiSegmentedControl.selected` no longer
+  count towards `maxSelected`, and are left out of the next selection.
+- **Fixed.** Screen readers announce `Segment.subtitle`.
+- **Fixed.** A `SegmentedBody` that stops being given a `selectedIndex` keeps
+  the page it was showing.
+
 ## 1.6.1
 
 No change to the package's API or behaviour.

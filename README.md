@@ -134,6 +134,12 @@ instead.
 | `spring` | null | A `SpringDescription` that moves the indicator instead of `duration` / `curve` |
 | `contentLayout` | `row` | `SegmentContentLayout.stacked` puts the icon above the label; give it a taller `height` |
 | `fadeEdges` | `false` | Fades the edges of a `scrollable` control that has more segments past them |
+| `confirmSegmentChange` | null | Asked before the selection moves; may be async — see [Guarding a change](#guarding-a-change) |
+| `segmentBuilder` | null | Wraps or replaces what each segment draws |
+| `indicatorBuilder` | null | Draws your own indicator in place of the pill |
+| `onPositionChanged` | null | The indicator's continuous index as it slides or is dragged |
+| `scaleHeightWithText` | `false` | Grows the control with the platform's text scale |
+| `enableNumberShortcuts` | `false` | Number keys 1 to 9 select while the control has focus |
 
 A `Segment` is a `label`, an optional `icon`, and `enabled` — a disabled
 segment is dimmed and ignores input. It also takes a `semanticLabel` and a
@@ -155,6 +161,47 @@ Segment(label: 'Inbox', icon: Icons.inbox_outlined, badge: const Text('12'))
 
 `Segment` and `SegmentPage` compare by value and have a `copyWith`.
 
+### Guarding a change
+
+`confirmSegmentChange` is asked before the selection moves. Return false to stay
+put; return a `Future` to ask the user first, and the pill waits for the answer.
+A later pick or drag drops a pending one.
+
+```dart
+SlidingSegmentedControl(
+  segments: segments,
+  selectedIndex: _index,
+  confirmSegmentChange: (i) async => !_dirty || await confirmDiscard(context),
+  onSegmentChanged: (i) => setState(() => _index = i),
+)
+```
+
+It guards picks made on the control; it is not consulted when you change
+`selectedIndex` yourself.
+
+### Custom segments and indicator
+
+```dart
+SlidingSegmentedControl(
+  segments: segments,
+  selectedIndex: _index,
+  onSegmentChanged: onChanged,
+  // Decorate the usual content, or return something else entirely.
+  segmentBuilder: (context, index, selected, child) =>
+      AnimatedScale(
+        scale: selected ? 1.1 : 1,
+        duration: const Duration(milliseconds: 200),
+        child: child,
+      ),
+  // Sized to the segment it is under; `position` is its continuous index.
+  indicatorBuilder: (context, position) => const DecoratedBox(
+    decoration: ShapeDecoration(shape: StadiumBorder(), color: Colors.amber),
+  ),
+  // Keep a header, a chart or anything else in step with the pill.
+  onPositionChanged: (position) => _position.value = position,
+)
+```
+
 ### `SegmentedFormField`
 
 The control as a `Form` field: it keeps the selected index, takes part in
@@ -165,6 +212,17 @@ SegmentedFormField(
   segments: const [Segment(label: 'Choose'), Segment(label: 'Buy')],
   validator: (i) => i == 0 ? 'Pick a side' : null,
   onSaved: (i) => side = i,
+)
+```
+
+`MultiSegmentedFormField` is the same for a `MultiSegmentedControl`, holding a
+`Set<int>`:
+
+```dart
+MultiSegmentedFormField(
+  segments: const [Segment(label: 'Email'), Segment(label: 'SMS')],
+  validator: (s) => s!.isEmpty ? 'Pick at least one' : null,
+  onSaved: (s) => channels = s!,
 )
 ```
 
@@ -181,6 +239,9 @@ MultiSegmentedControl(
   onChanged: (next) => setState(() => styles = next),
 )
 ```
+
+`onSelectionBlocked` is called with the index of a toggle those bounds ignored,
+and `sizing` takes the same `SegmentSizing` values as the sliding control.
 
 ### Sizing
 
@@ -240,6 +301,9 @@ on the pill is an ordinary tap.
 | `bodyDuration` | 200 ms | How long the body takes to change |
 | `bodyTransition` | `fade` | One of the ready-made transitions below |
 | `transitionBuilder` | null | A transition of your own, overriding `bodyTransition` |
+| `controller` | null | A `ValueNotifier<int>` that holds the selection, to move it from anywhere |
+| `controlAtBottom` | `false` | Puts the control under the body |
+| `onSegmentReselected` / `onSegmentLongPress` / `onDisabledSegmentTap` | null | As on `SlidingSegmentedControl` |
 
 Leave `bodyExpanded` false inside a scroll view, where the height is unbounded.
 
